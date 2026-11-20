@@ -2,6 +2,6 @@
   "name": "@ghostry/fabricator-extension-faker-v10",
   "version": "0.0.5",
   "exports": "./src/index.ts",
-  "publish": { "exclude": ["test"] },
+  "publish": { "include": ["src", "README.md", "LICENSE", "jsr.json"] },
   "imports": { "#load": "./src/Load/Sync.ts" }
 }

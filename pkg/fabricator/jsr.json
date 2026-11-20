@@ -7,6 +7,6 @@
     "./adapting": "./src/adapting.ts",
     "./harnessing": "./src/harnessing.ts"
   },
-  "publish": { "exclude": ["test", "src/playground.ts"] },
+  "publish": { "include": ["src", "README.md", "LICENSE", "jsr.json"] },
   "imports": { "#stack": "./src/Instance/Stack/Async.ts" }
 }
