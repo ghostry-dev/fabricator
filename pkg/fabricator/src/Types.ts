@@ -89,6 +89,16 @@ export const Adaptation = Symbol.for("fabricator:adaptation");
 export const Omitted = Symbol.for("fabricator:omitted");
 
 /**
+ * Internal, never exported from `.`: an override value that forces an
+ * `object.partial` field present while leaving its value to be fabricated as
+ * usual. `Enumeration/Plan.ts`'s `resolve` pins a partial field's present
+ * outcome with it when the wrapped entry has nothing to pin — a compute field
+ * above all, which cannot be fabricated apart from its object — and
+ * `object/Fabricator.ts` reads it.
+ */
+export const Present = Symbol.for("fabricator:present");
+
+/**
  * Marks a value as already produced, carried only by a built `T.unique.*` leaf
  * (`Unique/Distinct.ts`'s `Tracker`). A per-call override skips that leaf's
  * draw, so `object/Fabricator.ts` hands the override value here through

@@ -17,6 +17,7 @@ export { default as object } from "./object/index.ts";
 export { default as omit } from "./object/omit/index.ts";
 export { default as omittable } from "./object/omittable/index.ts";
 export { default as optional } from "./object/optional/index.ts";
+export { default as partial } from "./object/partial/index.ts";
 export { default as pick } from "./object/pick/index.ts";
 export { default as opaque } from "./opaque/index.ts";
 export { default as record } from "./record/index.ts";
@@ -25,8 +26,8 @@ export { default as string } from "./string/index.ts";
 export { default as symbol } from "./symbol/index.ts";
 export { default as tuple } from "./tuple/index.ts";
 export { default as undefinable } from "./undefinable/index.ts";
-export { default as unique } from "./unique/index.ts";
 export { default as undefined } from "./undefined/index.ts";
+export { default as unique } from "./unique/index.ts";
 
 export { Primitive };
 
@@ -47,6 +48,7 @@ export type Fabricator =
   | Primitive.object.compute.Fabricator<any, any>
   | Primitive.object.omittable.Fabricator<any>
   | Primitive.object.optional.Fabricator<any>
+  | Primitive.object.partial.Fabricator<any>
   | Primitive.opaque.Fabricator<any>
   | Primitive.record.Fabricator<any>
   | Primitive.recursive.Fabricator<any>
@@ -74,6 +76,7 @@ export type Schema =
   | Primitive.object.compute.Schema<any, any>
   | Primitive.object.omittable.Schema<any>
   | Primitive.object.optional.Schema<any>
+  | Primitive.object.partial.Schema<any>
   | Primitive.opaque.Schema<any>
   | Primitive.record.Schema<any, any>
   | Primitive.recursive.Schema<any>

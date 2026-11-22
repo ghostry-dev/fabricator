@@ -14,6 +14,7 @@ import {
 } from "../../Types.ts";
 import { type Pretty } from "../../Utility/Types.ts";
 import type { Schema as ComputeSchema } from "./compute/Schema.ts";
+import type { Schema as PartialSchema } from "./partial/Schema.ts";
 import type { Stages } from "./Stages.ts";
 
 export type Definition<$Schema = AnySchema> = { [_ in string]: $Schema };
@@ -43,11 +44,18 @@ type ComputeOutsideRefine =
 
 /**
  * Checked structurally, like `Override`: a compute `Schema` would bring
- * `refine`'s contravariance with it.
+ * `refine`'s contravariance with it. Looks through `object.partial`, which
+ * `T.partial` wraps a compute field in where it stands: still a compute field,
+ * reading the object as of its own stage.
  */
 type IsCompute<$Entry> = $Entry extends { [Kind]: "object.compute" }
   ? true
-  : false;
+  : $Entry extends {
+        [Kind]: "object.partial";
+        [Meta]: { definition: { [Kind]: "object.compute" } };
+      }
+    ? true
+    : false;
 
 /**
  * `T.object(...)`'s fields, each compute entry swapped for
@@ -62,14 +70,20 @@ export type PlainFields<$Definition extends Definition> = {
 
 /**
  * What a compute entry's resolver is handed, or `{}` for any other entry: not
- * `never`, whose `keyof` is every key.
+ * `never`, whose `keyof` is every key. Looks through `object.partial`, like
+ * {@link IsCompute}.
  */
 type ReaderInput<$Entry> = $Entry extends {
-  [Kind]: "object.compute";
-  [Meta]: { resolve: (params: { fabricated: infer $Input }) => any };
+  [Kind]: "object.partial";
+  [Meta]: { definition: infer $Inner };
 }
-  ? $Input
-  : {};
+  ? ReaderInput<$Inner>
+  : $Entry extends {
+        [Kind]: "object.compute";
+        [Meta]: { resolve: (params: { fabricated: infer $Input }) => any };
+      }
+    ? $Input
+    : {};
 
 /**
  * Every key some compute entry of `$Definition` reads, other than the entry at
@@ -171,18 +185,23 @@ export type Rebased<
 };
 
 /**
- * Every `object.omittable`- or `object.optional`-kind field's key, so
- * `Fabricated` can mark exactly those `?:` instead of required — matching
- * runtime, where a field whose roll lands on omission never has its key appear
- * (`object/omittable/Fabricator.ts`, `object/optional/Fabricator.ts`).
- * `object.optional`'s `FabricatedBy` already carries `| undefined` (its
- * `Fabricated`), so combined with the `?:` here a field lands on `{ a?: T |
- * undefined }` — omitted, present-as-`undefined`, or present-with-a-value.
+ * The kinds whose key may be absent from a fabricated object: the presence
+ * wrappers `T.omittable`/`T.optional` write and the one `T.partial` does.
+ */
+type PresenceKind = "object.omittable" | "object.optional" | "object.partial";
+
+/**
+ * Every {@link PresenceKind} field's key, so `Fabricated` can mark exactly those
+ * `?:` instead of required — matching runtime, where a field whose roll lands
+ * on omission never has its key appear (`object/omittable/Fabricator.ts`,
+ * `object/optional/Fabricator.ts`, and `object/Fabricator.ts`'s emission for
+ * `object.partial`). `object.optional`'s `FabricatedBy` already carries `|
+ * undefined` (its `Fabricated`), so combined with the `?:` here a field lands
+ * on `{ a?: T | undefined }` — omitted, present-as-`undefined`, or
+ * present-with-a-value.
  */
 type OmittableKeys<$Definition extends Definition> = {
-  [$K in keyof $Definition]: $Definition[$K] extends {
-    [Kind]: "object.omittable" | "object.optional";
-  }
+  [$K in keyof $Definition]: $Definition[$K] extends { [Kind]: PresenceKind }
     ? $K
     : never;
 }[keyof $Definition];
@@ -206,11 +225,11 @@ export type Fabricated<
 /**
  * The shape `.override()` accepts: every field optional, so a present key skips
  * generation for that field. A nested `object`-kind field recurses into its own
- * `Override` (deep-merge); an `object.omittable` or `object.optional` field
- * additionally accepts `Omitted`, to force that field off rather than only
- * forcing a value on (`object.optional` already accepts `undefined` via
- * `FabricatedBy`); every other field — including `object.compute` — is a
- * full-replacement leaf, typed as whatever it fabricates to (`FabricatedBy`).
+ * `Override` (deep-merge); a {@link PresenceKind} field additionally accepts
+ * `Omitted`, to force that field off rather than only forcing a value on
+ * (`object.optional` already accepts `undefined` via `FabricatedBy`); every
+ * other field — including `object.compute` — is a full-replacement leaf, typed
+ * as whatever it fabricates to (`FabricatedBy`).
  *
  * Checked via a bare structural `[Kind]`/`[Meta]` shape, never `Schema`/
  * `Fabricator` — either carries `refine`'s contravariant use of `$Definition`,
@@ -223,7 +242,7 @@ export type Override<$Definition extends Definition> = Pretty<{
     [Meta]: { definition: infer $Nested extends Definition };
   }
     ? Override<$Nested>
-    : $Definition[$K] extends { [Kind]: "object.omittable" | "object.optional" }
+    : $Definition[$K] extends { [Kind]: PresenceKind }
       ? FabricatedBy<$Definition[$K]> | typeof Omitted
       : FabricatedBy<$Definition[$K]>;
 }>;
@@ -256,9 +275,9 @@ export type Meta<$Definition extends Definition = Definition> = {
 };
 
 /**
- * What `T.pick`/`T.omit` accept: an `object` Schema or a built `object`
- * Fabricator — anything already carrying this kind's `[Meta]`, the same input
- * `Registry.ts`'s `rehydrate` takes.
+ * What `T.pick`/`T.omit`/`T.partial` accept: an `object` Schema or a built
+ * `object` Fabricator — anything already carrying this kind's `[Meta]`, the
+ * same input `Registry.ts`'s `rehydrate` takes.
  */
 export type Subsettable = {
   readonly [Kind]: "object";
@@ -267,6 +286,22 @@ export type Subsettable = {
 
 export type DefinitionOf<$Source extends Subsettable> =
   $Source[typeof Meta]["definition"];
+
+/**
+ * The definition `T.partial` produces: each of `$Key` wrapped in
+ * `object.partial`, unless it is already a {@link PresenceKind}, which
+ * `partialize` (`Registry.ts`) leaves as it is.
+ */
+export type Partialized<
+  $Definition extends Definition,
+  $Key extends PropertyKey,
+> = {
+  [$K in keyof $Definition]: $K extends $Key
+    ? $Definition[$K] extends { [Kind]: PresenceKind }
+      ? $Definition[$K]
+      : PartialSchema<$Definition[$K]>
+    : $Definition[$K];
+};
 
 export interface Core<
   $Definition extends Definition = Definition,

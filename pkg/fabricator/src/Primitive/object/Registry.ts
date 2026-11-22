@@ -12,6 +12,10 @@ import { default as computer } from "./compute/index.ts";
 import { isObjectComputeSchema } from "./compute/Schema.ts";
 import { isObjectOmittableSchema } from "./omittable/Schema.ts";
 import { isObjectOptionalSchema } from "./optional/Schema.ts";
+import {
+  isObjectPartialSchema,
+  Schema as PartialSchema,
+} from "./partial/Schema.ts";
 import { isObjectSchema, Schema } from "./Schema.ts";
 import {
   firstStageOf,
@@ -41,7 +45,8 @@ function normalizeDefinition<$Definition extends Definition>(
  * {@link normalizeDefinition} for `T.object(...)`, `.extend(...)`, and
  * `.rebase(...)`, which take ordinary fields only. A compute field reads the
  * object as of the `.refine()` stage that minted it, so it can only enter
- * through that stage.
+ * through that stage — `T.partial`'s wrapper around one (reachable as `base.x`)
+ * included.
  */
 function normalizeFields<$Definition extends Definition>(
   definition: $Definition,
@@ -49,11 +54,27 @@ function normalizeFields<$Definition extends Definition>(
 ): $Definition {
   const normalized = normalizeDefinition(definition);
   for (const [key, entry] of Object.entries(normalized)) {
-    if (isObjectComputeSchema(entry)) {
+    if (
+      isObjectComputeSchema(entry)
+      || (isObjectPartialSchema(entry)
+        && isObjectComputeSchema(entry[Meta].definition))
+    ) {
       throw new FabricatorError.ComputeOutsideRefineError(key, operation);
     }
   }
   return normalized;
+}
+
+/**
+ * The kinds whose key may be absent from a fabricated object. `T.partial`
+ * leaves a field of one of these as it is.
+ */
+function isPresenceSchema(entry: Definition[string]): boolean {
+  return (
+    isObjectOmittableSchema(entry)
+    || isObjectOptionalSchema(entry)
+    || isObjectPartialSchema(entry)
+  );
 }
 
 /** `order` followed by each of `keys` it does not already have. */
@@ -67,9 +88,10 @@ function appendKeys(
 
 /**
  * Every object Schema is built here — `T.object`, each chained method,
- * `T.pick`/`T.omit`, and `rehydrate` — from its `stages` (`Stages.ts`) and the
- * visible key order. `prune` drops every entry nothing reads, and `definition`
- * is derived from what is left, so the two never disagree.
+ * `T.pick`/`T.omit`/`T.partial`, and `rehydrate` — from its `stages`
+ * (`Stages.ts`) and the visible key order. `prune` drops every entry nothing
+ * reads, and `definition` is derived from what is left, so the two never
+ * disagree.
  *
  * `adaptations` is threaded through every branch rather than living on the
  * schema object: `extend`/`refine`/`override` each rebuild via `make`, so a map
@@ -245,6 +267,30 @@ function make<
           continue;
         }
 
+        /**
+         * The value, if given, is checked against the wrapped entry's own kind
+         * (a compute field's `source`, through `toValueKind`). `buildField`
+         * (`Constructor.ts`) reads the fixed value as "present, with this
+         * value" — so a compute field reading this version reads it — and
+         * `Omitted` as "never emitted", the wrapped entry still fabricated for
+         * any reader.
+         */
+        if (isObjectPartialSchema(fieldSchema)) {
+          if (value !== Omitted) {
+            const innerKind = toValueKind(fieldSchema[Meta].definition);
+            if (violatesKind(innerKind, value)) {
+              throw new FabricatorError.InvalidOverrideValueError(
+                key,
+                innerKind,
+                value,
+              );
+            }
+          }
+
+          overridden[key] = { ...toSchema(fieldSchema), [Fixed]: value };
+          continue;
+        }
+
         if (isUndefinableSchema(fieldSchema)) {
           if (value !== undefined) {
             const innerKind = toValueKind(fieldSchema[Meta].definition);
@@ -388,6 +434,54 @@ export function subset(
   });
 
   return make(stages, kept);
+}
+
+/**
+ * Body of `T.partial` (`partial/Registry.ts`), kept here because it rebuilds
+ * through `make`. A pure Schema → Schema transform, like `subset`: each named
+ * visible key's current version — every visible key when `keys` is left out —
+ * is wrapped in `object.partial` where it stands (`withEntries`), so a compute
+ * field in a later stage stays in that stage and every compute field reading a
+ * wrapped version keeps reading it. `object/Fabricator.ts` decides a partial
+ * key's presence at emission, apart from its value, which is why a compute
+ * field can itself be wrapped and why its readers still get a value.
+ *
+ * A field already of a presence kind is left as it is, so `T.partial` is
+ * idempotent. The source's own `produce` (`.as(...)`) and whole-object
+ * `[Adaptation]` are dropped, as `subset` drops them: both describe the
+ * source's shape, not this one. Field entries are wrapped as they are, so a
+ * field's own adaptation and `[Fixed]` override come along inside the wrapper.
+ */
+export function partialize(
+  source: Subsettable,
+  keys: ReadonlyArray<string> | undefined,
+): Schema<any> {
+  const { definition, stages } = source[Meta];
+  const available = Object.keys(definition);
+
+  for (const key of keys ?? []) {
+    if (!available.includes(key)) {
+      throw new FabricatorError.UnknownFieldError(
+        key,
+        available,
+        "make partial",
+      );
+    }
+  }
+
+  const named = keys ? new Set(keys) : undefined;
+  const wrapped: Definition = {};
+  for (const key of available) {
+    const entry = definition[key]!;
+    if ((named && !named.has(key)) || isPresenceSchema(entry)) continue;
+
+    wrapped[key] = PartialSchema({
+      [Kind]: "object.partial",
+      [Meta]: { definition: entry },
+    });
+  }
+
+  return make(withEntries(stages, wrapped), available);
 }
 
 export default <

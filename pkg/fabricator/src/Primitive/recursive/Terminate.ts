@@ -2,10 +2,10 @@ import type { AdmittedEnds } from "../../Bound.ts";
 import { FabricatorError } from "../../Error/index.ts";
 import type { Primitive, Kind as SchemaKind } from "../../Primitive/index.ts";
 import type { AnySchema } from "../../Schema/Types.ts";
-import { Adaptation, Kind, Meta, Omitted } from "../../Types.ts";
+import { Adaptation, Fixed, Kind, Meta, Omitted } from "../../Types.ts";
 import { never } from "../../Utility/Core.ts";
 import type { PlainObject } from "../../Utility/Types.ts";
-import { toDefinition } from "../object/Stages.ts";
+import { readVersions, toDefinition } from "../object/Stages.ts";
 import { toStatedSize } from "../record/Admits.ts";
 
 /**
@@ -106,15 +106,46 @@ function terminateAt(schema: any, path: ReadonlyArray<string>): AnySchema {
       return containsSelf(s[Meta].definition) ? alwaysOmitted(kind) : schema;
     }
 
+    /**
+     * Declines like `object.omittable` — here, where no compute field reads
+     * this version. The `object` case below handles a version one does read.
+     */
+    case "object.partial": {
+      const s = schema as Primitive.object.partial.Schema;
+      return containsSelf(s[Meta].definition)
+        ? keepFixed(schema, alwaysOmitted("object.omittable"))
+        : schema;
+    }
+
     case "object": {
       const s = schema as Primitive.object.Schema;
+      const read = readVersions(s[Meta].stages);
 
+      /**
+       * An `object.partial` version a compute field reads is fabricated whether
+       * or not it is emitted (`object/Fabricator.ts`), so it cannot decline:
+       * the entry it wraps is terminated as a required field would be.
+       */
       const terminateFields = (
         definition: Primitive.object.Definition,
+        at: number,
       ): Record<string, AnySchema> => {
         const next: Record<string, AnySchema> = {};
         for (const key of Object.keys(definition)) {
-          next[key] = terminateAt(definition[key]!, [...path, key]);
+          const entry: any = definition[key]!;
+          next[key] =
+            entry[Kind] === "object.partial" && read[at]!.has(key)
+              ? keepFixed(
+                  entry,
+                  withMeta(entry, {
+                    ...entry[Meta],
+                    definition: terminateAt(entry[Meta].definition, [
+                      ...path,
+                      key,
+                    ]),
+                  }),
+                )
+              : terminateAt(entry, [...path, key]);
         }
         return next;
       };
@@ -227,6 +258,11 @@ function containsSelf(schema: any): boolean {
       return containsSelf(s[Meta].definition);
     }
 
+    case "object.partial": {
+      const s = schema as Primitive.object.partial.Schema;
+      return containsSelf(s[Meta].definition);
+    }
+
     case "record": {
       const s = schema as Primitive.record.Schema;
       return containsSelf(s[Meta].key) || containsSelf(s[Meta].value);
@@ -320,6 +356,14 @@ function alwaysNull(): AnySchema {
 
 function alwaysUndefined(): AnySchema {
   return { [Kind]: "undefined", [Meta]: {} };
+}
+
+/**
+ * `to`, carrying `from`'s `[Fixed]` if it has one. A `T.partial` field fixed by
+ * `.override()` keeps its fixed outcome in the terminal.
+ */
+function keepFixed(from: AnySchema, to: AnySchema): AnySchema {
+  return Fixed in from ? ({ ...to, [Fixed]: from[Fixed] } as AnySchema) : to;
 }
 
 function alwaysOmitted(

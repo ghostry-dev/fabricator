@@ -3,10 +3,10 @@ import {
   Children,
   Kind,
   Meta,
+  type Fabricated,
   type Fabrication,
   type NaiveFabricator,
   type Primitive,
-  type Fabricated,
 } from "@ghostry/fabricator/internal";
 import { expect, test } from "./index.ts";
 
@@ -115,6 +115,9 @@ const omittableObject = new Fabricator(
 const optionalObject = new Fabricator(
   T.object({ a: T.optional(T.always("x")), b: T.always(1) }),
 );
+const partialObject = new Fabricator(
+  T.partial(T.object({ a: T.always("x"), b: T.always(1) }), ["a"]),
+);
 const string = new Fabricator(T.string.whereby({ length: { max: 25 } }));
 const bareStringLength = T.string.whereby({ length: 5 });
 const distributedStringLength = T.string.whereby({
@@ -206,6 +209,9 @@ export type Assertions = [
    */
   Expect<Extends<Fabrication<typeof omittableObject>, { a?: "x"; b: 1 }>>,
   Expect<Extends<{ a?: "x"; b: 1 }, Fabrication<typeof omittableObject>>>,
+  /** `T.partial`'s key is a real `?:` too, the value type unchanged. */
+  Expect<Extends<Fabrication<typeof partialObject>, { a?: "x"; b: 1 }>>,
+  Expect<Extends<{ a?: "x"; b: 1 }, Fabrication<typeof partialObject>>>,
   /** `T.optional` combines both: a real `?:` _and_ `| undefined`. */
   Expect<
     Extends<Fabrication<typeof optionalObject>, { a?: "x" | undefined; b: 1 }>
@@ -390,6 +396,10 @@ test("every composite kind's built Fabricator carries [Children]; recursive's ca
   const optionalField = (optionalObject as any)[Children].a;
   expect(optionalField[Kind]).toBe("object.optional");
   expect(optionalField[Children]).toBeDefined();
+
+  const partialField = (partialObject as any)[Children].a;
+  expect(partialField[Kind]).toBe("object.partial");
+  expect(partialField[Children]).toBeDefined();
 
   /**
    * `recursive` dispatches lazily during `fabricate()`, so it has no build-time

@@ -1,13 +1,13 @@
 import { drawableOutcomes, isDrawable } from "../Distribution/index.ts";
 import { FabricatorError } from "../Error/index.ts";
-import type { Kind as SchemaKind } from "../Primitive/index.ts";
 import { outcomes as booleanOutcomes } from "../Primitive/boolean/Outcomes.ts";
+import type { Kind as SchemaKind } from "../Primitive/index.ts";
 import { outcomes as nullableOutcomes } from "../Primitive/nullable/Outcomes.ts";
 import { outcomes as nullishOutcomes } from "../Primitive/nullish/Outcomes.ts";
 import { outcomes as omittableOutcomes } from "../Primitive/object/omittable/Outcomes.ts";
 import { outcomes as optionalOutcomes } from "../Primitive/object/optional/Outcomes.ts";
 import { outcomes as undefinableOutcomes } from "../Primitive/undefinable/Outcomes.ts";
-import { Children, Fixed, Kind, Meta, Omitted } from "../Types.ts";
+import { Children, Fixed, Kind, Meta, Omitted, Present } from "../Types.ts";
 import { never } from "../Utility/Core.ts";
 import type { Axis, Orderer, Pin, Resolvable, Strategy } from "./Types.ts";
 
@@ -285,6 +285,26 @@ function axisFor(node: Resolvable, planning: Planning): Axis {
       );
     }
 
+    /**
+     * The same two outcomes as `object.omittable`, always both drawable: a
+     * partial field has no weights. A wrapped compute field plans as a leaf, so
+     * its present outcome still gets its own instance — `resolve` pins it with
+     * `Present` — even though the object's own case leaves an unwrapped compute
+     * field out of the pin entirely.
+     */
+    case "object.partial": {
+      return sumAxis(
+        omittableOutcomes.map((name, i) => {
+          switch (name) {
+            case "omitted":
+              return literal(Omitted);
+            case "value":
+              return delegate(plan(node[Children], planning), i);
+          }
+        }),
+      );
+    }
+
     case "object.optional": {
       return sumAxis(
         drawableOutcomes(optionalOutcomes, node[Meta].weights).map(
@@ -465,6 +485,20 @@ export function resolve(node: Resolvable, pin: Pin): unknown {
 
       const p = pin as { branch: number; inner: Pin };
       return resolve(node[Children], p.inner);
+    }
+
+    /**
+     * Present with nothing to pin beneath it resolves to `Present` rather than
+     * to a value drawn here: the enclosing object fabricates the wrapped entry
+     * itself, which is the only way a wrapped compute field can be resolved,
+     * and which keeps any compute field reading this version consistent with
+     * what is emitted.
+     */
+    case "object.partial": {
+      if ("value" in pin) return pin.value;
+
+      const p = pin as { branch: number; inner: Pin };
+      return p.inner === undefined ? Present : resolve(node[Children], p.inner);
     }
 
     case "tuple": {

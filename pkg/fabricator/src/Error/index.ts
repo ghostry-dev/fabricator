@@ -328,9 +328,10 @@ export namespace FabricatorError {
 
   /**
    * A key names a field the object schema does not define — most often a typo,
-   * which is why the known fields are listed. One failure reached from five
-   * places: `.override()`, `.rebase()`, `T.pick`, `T.omit`, and a compute
-   * field's `.from([...])`, told apart by `operation`.
+   * which is why the known fields are listed. One failure reached from
+   * different places: `.override()`, `.rebase()`, `T.pick`, `T.omit`,
+   * `T.partial`, and a compute field's `.from([...])`, told apart by
+   * `operation`.
    */
   export class UnknownFieldError extends FabricatorError {
     constructor(
@@ -352,6 +353,7 @@ export namespace FabricatorError {
         | "override"
         | "pick"
         | "omit"
+        | "make partial"
         | "compute from"
         | "rebase",
     ) {

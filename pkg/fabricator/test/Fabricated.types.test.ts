@@ -2,8 +2,8 @@ import {
   initialize,
   registry,
   satisfies,
-  type SatisfiedBy,
   type Fabricated,
+  type SatisfiedBy,
 } from "@ghostry/fabricator";
 import type {
   Kind,
@@ -54,6 +54,21 @@ export type WrapperAssertions = [
   Expect<Equal<Fabricated<typeof nullish>, string | null | undefined>>,
   Expect<Equal<Fabricated<typeof optional>, string | undefined>>,
   Expect<Equal<Fabricated<typeof omittable>, string>>,
+];
+
+/**
+ * `T.partial`'s wrapper reads the value through the wrapped entry's brand, so
+ * an `undefined` of the entry's own survives beside the key's `?:`.
+ */
+const partialRow = T.partial(T.object({ nothing, undefinable, text }));
+
+export type PartialAssertions = [
+  Expect<
+    Equal<
+      Fabricated<typeof partialRow>,
+      { nothing?: undefined; undefinable?: string | undefined; text?: string }
+    >
+  >,
 ];
 
 /* -------------------------------------------------------------------------- */

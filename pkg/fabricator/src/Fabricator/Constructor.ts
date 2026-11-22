@@ -13,10 +13,12 @@ import type {
 import { toSchema } from "../Schema/Core.ts";
 import {
   Adaptation,
+  Children,
   Fixed,
   Kind,
   Layer,
   Meta,
+  Omitted,
   type Buildable,
 } from "../Types.ts";
 import { inline } from "../Utility/Core.ts";
@@ -335,6 +337,21 @@ export function Constructor(
           inner,
         );
       }
+      /**
+       * The wrapped entry is built at this node's own `path`, as `buildField`
+       * builds it, so it draws on the stream it had before `T.partial` wrapped
+       * it; the two traces differ by `kind`. Outside an object there is no
+       * emission to decide, so this fabricates like `object.omittable`, and a
+       * wrapped compute field throws `DetachedComputeError` here.
+       */
+      case "object.partial": {
+        const s = schema as Primitive.object.partial.Schema;
+        const inner = make(s[Meta].definition, path, context);
+        return Primitive.object.partial.Fabricator(
+          { ...common, schema: s },
+          inner,
+        );
+      }
       case "object": {
         const s = schema as Primitive.object.Schema;
 
@@ -399,6 +416,59 @@ export function Constructor(
       Fixed in fieldSchema
         ? { ...toSchema(fieldSchema), [Fixed]: fieldSchema[Fixed] }
         : toSchema(fieldSchema);
+
+    /**
+     * The wrapped entry goes through `buildField` itself, at this same
+     * `fieldPath`, so a wrapped compute field and a wrapped `[Fixed]` one build
+     * as they did unwrapped, on the stream they had in the source object. A
+     * `[Fixed]` on the wrapper (`.override()` on a `T.partial` result) fixes
+     * presence along with the value: a value is always emitted and is what any
+     * compute field reading this version reads — re-kinded off `object.compute`
+     * like the branch below, so `object/Fabricator.ts` draws it in phase 1 —
+     * while `Omitted` is never emitted and leaves the wrapped entry to
+     * fabricate for its readers.
+     */
+    if (fieldSchema[Kind] === "object.partial") {
+      const s = fieldSchema as Primitive.object.partial.Schema;
+      const inner = buildField(s[Meta].definition, fieldPath, context);
+      const built = Primitive.object.partial.Fabricator(
+        {
+          algorithm: context.algorithm,
+          trace: context.toTrace(fieldPath, "object.partial"),
+          exhaustion: context.exhaustion,
+          schema: s,
+        },
+        inner,
+      );
+
+      if (!(Fixed in fieldSchema)) return built;
+
+      const value = fieldSchema[Fixed];
+      if (value === Omitted) {
+        const omitted: Primitive.object.partial.Fabricator = {
+          ...built,
+          present: () => false,
+          fabricate: () => Omitted,
+        };
+        return omitted;
+      }
+
+      const definition = s[Meta].definition as any;
+      const fixed: Primitive.object.partial.Fabricator = {
+        ...built,
+        present: () => true,
+        fabricate: () => value,
+        [Children]: {
+          ...inner,
+          [Kind]:
+            inner[Kind] === "object.compute"
+              ? definition[Meta].source[Kind]
+              : inner[Kind],
+          fabricate: () => value,
+        },
+      };
+      return fixed;
+    }
 
     if (fieldSchema[Kind] === "object.compute") {
       const s = fieldSchema as Primitive.object.compute.Schema<any, any>;

@@ -148,7 +148,7 @@ export type Fabrication<$Fabricator extends NaiveFabricator<any>> =
  * intersection back to recover `$Schema`, and silently widens to the generic's
  * constraint instead.
  */
-/* prettier-ignore */
+/* oxfmt-ignore */
 export type AsFabricator<$Schema> =
   /**
    * `<any>`, not bare `Primitive.object.Schema | Primitive.object.Fabricator`:
@@ -172,6 +172,9 @@ export type AsFabricator<$Schema> =
 
   $Schema extends Primitive.object.optional.Core
     ? Primitive.object.optional.Fabricator<$Schema> :
+
+  $Schema extends Primitive.object.partial.Core
+    ? Primitive.object.partial.Fabricator<$Schema> :
 
   $Schema extends Primitive.array.Core
     ? Primitive.array.Fabricator<$Schema> :

@@ -235,6 +235,13 @@ export function violatesKind(kind: SchemaKind, value: unknown): boolean {
       return false;
     /**
      * Never checked directly — `object/Registry.ts`'s `.override()` unwraps to
+     * the wrapped entry's value kind (through `toValueKind`, so a wrapped
+     * compute field's `source`) or accepts `Omitted` outright.
+     */
+    case "object.partial":
+      return false;
+    /**
+     * Never checked directly — `object/Registry.ts`'s `.override()` unwraps to
      * the wrapped field's own kind (or accepts `undefined` outright) before
      * calling this, the same way it unwraps
      * `object.compute`/`object.omittable`/`object.optional`.

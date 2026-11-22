@@ -3,7 +3,7 @@ import { isDrawable } from "../Distribution/index.ts";
 import { toEpochRange } from "../Primitive/date/Defaults.ts";
 import { toStringDomain } from "../Primitive/string/Capacity.ts";
 import { toSchema } from "../Schema/Core.ts";
-import { Fixed, Kind, Meta, type Buildable } from "../Types.ts";
+import { Fixed, Kind, Meta, Omitted, type Buildable } from "../Types.ts";
 import { toNumberCapacity, toRangeCapacity } from "./Distinct.ts";
 import { toDistinctValues } from "./Strategy.ts";
 
@@ -66,10 +66,14 @@ function walk(node: any, draws: bigint, clock: number, limits: bigint[]): void {
 
   switch (node[Kind]) {
     case "object": {
-      /** Every stage entry draws: hidden fields and earlier versions too. */
+      /**
+       * Every stage entry draws: hidden fields and earlier versions too. A
+       * `T.partial` field fixed to `Omitted` is never emitted but may still
+       * draw for a compute field reading it, so it counts.
+       */
       for (const stage of meta.stages) {
         for (const field of Object.values<any>(stage)) {
-          if (Fixed in field) continue;
+          if (Fixed in field && !isFixedOmittedPartial(field)) continue;
           visit(field);
         }
       }
@@ -92,6 +96,13 @@ function walk(node: any, draws: bigint, clock: number, limits: bigint[]): void {
     case "object.omittable":
     case "object.optional":
       visit(meta.definition);
+      return;
+    /**
+     * The wrapped entry is a stage entry, so a `[Fixed]` one never draws — the
+     * check the `object` case makes for its own entries.
+     */
+    case "object.partial":
+      if (!(Fixed in meta.definition)) visit(meta.definition);
       return;
     case "array": {
       const { max } = effectiveDiscrete(
@@ -140,4 +151,8 @@ function toLeafCapacity(
     default:
       return undefined;
   }
+}
+
+function isFixedOmittedPartial(field: any): boolean {
+  return field[Kind] === "object.partial" && field[Fixed] === Omitted;
 }

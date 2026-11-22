@@ -176,7 +176,7 @@ type EnumOptions<$Items extends Primitive.enum.Items> =
  * (and each `enum` member) maps through {@link ToConst}; anything else falls
  * back to `TSchema`.
  */
-/* prettier-ignore */
+/* oxfmt-ignore */
 export type ToTypeBox<$Schema> =
   /**
    * An explicit adaptation wins over every kind's mapping, so this
@@ -264,6 +264,9 @@ export type ToTypeBox<$Schema> =
 
   $Schema extends Primitive.object.optional.Core<infer $Inner>
     ? TOptional<TUnion<[ToTypeBox<$Inner>, TUndefined]>> :
+
+  $Schema extends Primitive.object.partial.Core<infer $Inner>
+    ? TOptional<ToTypeBox<$Inner>> :
 
   $Schema extends Primitive.always.Core<infer $Value>
     ? ToConst<$Value> :
@@ -518,6 +521,14 @@ function convert(
       return Type.Optional(
         Type.Union([recurse(s[Meta].definition, context), Type.Undefined()]),
       );
+    }
+    /**
+     * `T.partial`'s wrapper: the key may be absent, and when present holds the
+     * wrapped entry's value — a compute field's through its `source`.
+     */
+    case "object.partial": {
+      const s = schema as Primitive.object.partial.Schema;
+      return Type.Optional(recurse(s[Meta].definition, context));
     }
 
     case "always": {

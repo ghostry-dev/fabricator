@@ -6,7 +6,14 @@ import type {
 } from "../../Fabricator/Types.ts";
 import { toStreamFromTrace } from "../../Random/index.ts";
 import type { Trace } from "../../Random/Types.ts";
-import { Children, Kind, Meta, Omitted, type Adaptation } from "../../Types.ts";
+import {
+  Children,
+  Kind,
+  Meta,
+  Omitted,
+  Present,
+  type Adaptation,
+} from "../../Types.ts";
 import { recordOverride } from "../../Unique/Override.ts";
 import { isPollutionKey } from "../../Utility/Core.ts";
 import { type PlainObject } from "../../Utility/Types.ts";
@@ -16,6 +23,7 @@ import {
 } from "./compute/Fabricator.ts";
 import { isObjectOmittableFabricator } from "./omittable/Fabricator.ts";
 import { isObjectOptionalFabricator } from "./optional/Fabricator.ts";
+import { isObjectPartialFabricator } from "./partial/Fabricator.ts";
 import type { Schema } from "./Schema.ts";
 import { stageOf } from "./Stages.ts";
 import type {
@@ -87,6 +95,14 @@ export type Fields = Record<string, BaseFabricator<unknown>>;
  * the visible current versions — `.override()` rejects a hidden key, and `{
  * validate: false }` must not let one through — so a compute field reading an
  * earlier version of an overridden key still reads that version.
+ *
+ * An `object.partial` entry (`T.partial`) decides only whether its key is
+ * emitted. Its value comes from the entry it wraps — drawn in phase 1, or
+ * resolved in phase 2 when that is a compute field — whenever the key is
+ * emitted or some compute field reads that version, so a reader is always
+ * handed a value and every emitted key is the value the source object would
+ * have produced. An override value forces the key present and is what readers
+ * read; `Omitted` and `Present` (`Types.ts`) only switch emission.
  */
 export function Fabricator<$Definition extends Definition>(
   context: FabricatorContext<Schema<$Definition>>,
@@ -135,13 +151,23 @@ export function Fabricator<$Definition extends Definition>(
   const entries = stages.flatMap((stage, at) =>
     Object.keys(stage).map((key) => {
       const field = stage[key]!;
+      /**
+       * An `object.partial` entry's value comes from the entry it wraps, which
+       * may be a compute field; only its presence is its own.
+       */
+      const partial = isObjectPartialFabricator(field) ? field : undefined;
+      const inner: BaseFabricator<unknown> = partial
+        ? partial[Children]
+        : field;
       return {
         at,
         key,
         field,
+        partial,
+        inner,
         visible: fields[key] === field,
-        reads: isObjectComputeFabricator(field)
-          ? field[Meta].dependencies.map(
+        reads: isObjectComputeFabricator(inner)
+          ? inner[Meta].dependencies.map(
               (dependency) =>
                 [dependency, stageOf(stages, dependency, at)] as const,
             )
@@ -149,6 +175,16 @@ export function Fabricator<$Definition extends Definition>(
       };
     }),
   );
+
+  /**
+   * Per stage, the keys whose version there some compute entry reads. An
+   * `object.partial` version in here is fabricated even when its key is not
+   * emitted, so its readers are handed the value their resolver is typed for.
+   */
+  const consumed = stages.map(() => new Set<string>());
+  for (const { reads } of entries) {
+    for (const [dependency, from] of reads) consumed[from]?.add(dependency);
+  }
 
   const fabricate = (
     overrides?: Override<$Definition>,
@@ -162,16 +198,38 @@ export function Fabricator<$Definition extends Definition>(
     /** Each stage's fabricated values; an absent key has no entry. */
     const values = stages.map(() => new Map<string, unknown>());
     const deferred: Array<(typeof entries)[number]> = [];
+    /** Visible `object.partial` keys whose presence came up absent. */
+    const absent = new Set<string>();
+
+    /**
+     * Fabricate an entry's value — the wrapped one, for `object.partial` — now,
+     * or in phase 2 when it is a compute field.
+     */
+    const evaluate = (entry: (typeof entries)[number]): void => {
+      if (isObjectComputeFabricator(entry.inner)) deferred.push(entry);
+      else values[entry.at]!.set(entry.key, entry.inner.fabricate());
+    };
 
     for (const entry of entries) {
-      const { at, key, field, visible } = entry;
+      const { at, key, field, partial, visible } = entry;
 
       if (isPollutionKey(key)) {
         throw new FabricatorError.PrototypePollutionError(key);
       }
 
       if (visible && overrides && key in overrides) {
-        const value = overrides[key];
+        const value: unknown = overrides[key];
+
+        /**
+         * Neither sentinel stands in for the value: `Omitted` stops emission
+         * and `Present` forces it, and the wrapped entry is fabricated as usual
+         * whenever it is emitted or read.
+         */
+        if (partial && (value === Omitted || value === Present)) {
+          if (value === Omitted) absent.add(key);
+          if (value === Present || consumed[at]!.has(key)) evaluate(entry);
+          continue;
+        }
 
         /**
          * The override stands in for this field's draw, so a `T.unique.*` leaf
@@ -195,6 +253,21 @@ export function Fabricator<$Definition extends Definition>(
         continue;
       }
 
+      /**
+       * A hidden `object.partial` version is kept only because a compute field
+       * reads it (`Stages.ts`'s `prune`), and is never emitted, so it rolls
+       * nothing.
+       */
+      if (partial) {
+        if (!visible || partial.present()) {
+          evaluate(entry);
+        } else {
+          absent.add(key);
+          if (consumed[at]!.has(key)) evaluate(entry);
+        }
+        continue;
+      }
+
       if (
         isObjectOmittableFabricator(field)
         || isObjectOptionalFabricator(field)
@@ -206,14 +279,12 @@ export function Fabricator<$Definition extends Definition>(
          */
         const value = field.fabricate();
         if (value !== Omitted) values[at]!.set(key, value);
-      } else if (isObjectComputeFabricator(field)) {
-        deferred.push(entry);
       } else {
-        values[at]!.set(key, field.fabricate());
+        evaluate(entry);
       }
     }
 
-    for (const { at, key, field, reads } of deferred) {
+    for (const { at, key, inner, reads } of deferred) {
       const input: PlainObject = {};
       for (const [dependency, from] of reads) {
         const read = values[from];
@@ -222,12 +293,13 @@ export function Fabricator<$Definition extends Definition>(
 
       values[at]!.set(
         key,
-        (field as ComputeFabricator<any, any>).fabricate({ fabricated: input }),
+        (inner as ComputeFabricator<any, any>).fabricate({ fabricated: input }),
       );
     }
 
     const fabricated: PlainObject = {};
     for (const key of Object.keys(fields)) {
+      if (absent.has(key)) continue;
       const read = values[stageOf(stages, key)]!;
       if (read.has(key)) fabricated[key] = read.get(key);
     }

@@ -1,4 +1,4 @@
-import { Children, Claim, Kind, Omitted } from "../Types.ts";
+import { Children, Claim, Kind, Omitted, Present } from "../Types.ts";
 
 /**
  * Record a per-call override on the `T.unique.*` leaf it stands in for, so no
@@ -44,6 +44,12 @@ function stopsAt(kind: string, value: unknown): boolean {
       return value === Omitted;
     case "object.optional":
       return value === Omitted || value === undefined;
+    /**
+     * `Present` forces emission without standing in for the value, so the
+     * wrapped leaf still draws it and records it itself.
+     */
+    case "object.partial":
+      return value === Omitted || value === Present;
     default:
       return true;
   }

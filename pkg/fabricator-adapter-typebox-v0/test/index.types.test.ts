@@ -65,6 +65,9 @@ const nested = toTypeBox(
 const withOmittable = toTypeBox(
   new Fabricator(T.object({ x: T.omittable(T.number.integer) })),
 );
+const withPartial = toTypeBox(
+  new Fabricator(T.partial(T.object({ x: T.number.integer }))),
+);
 const withUndefinable = toTypeBox(
   new Fabricator(T.object({ x: T.undefinable(T.number.integer) })),
 );
@@ -200,6 +203,9 @@ export type Assertions = [
   >,
   Expect<
     Equal<typeof withOmittable, TObject<{ readonly x: TOptional<TInteger> }>>
+  >,
+  Expect<
+    Equal<typeof withPartial, TObject<{ readonly x: TOptional<TInteger> }>>
   >,
   Expect<
     Equal<
@@ -428,6 +434,10 @@ test("toTypeBox(build(...)) produces the same runtime schema as toTypeBox(...)",
 
 test("an omittable field is not in `required`", () => {
   expect(withOmittable.required).toBeUndefined();
+});
+
+test("a partial field is not in `required`", () => {
+  expect(withPartial.required).toBeUndefined();
 });
 
 test("an undefinable field is still in `required`", () => {

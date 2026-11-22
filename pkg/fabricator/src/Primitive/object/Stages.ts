@@ -1,4 +1,4 @@
-import { Fixed, Kind, Meta } from "../../Types.ts";
+import { Fixed, Kind, Meta, Omitted } from "../../Types.ts";
 import type { Definition } from "./Types.ts";
 
 /**
@@ -63,12 +63,39 @@ export function stageKeys(
 /**
  * The fields an entry reads: a compute field's `dependencies`
  * (`compute/Types.ts`), unless `.override()` fixed its value, in which case its
- * resolver never runs. Every other entry reads nothing.
+ * resolver never runs. An `object.partial` entry reads what the entry it wraps
+ * reads, unless a fixed value stands in for it; a fixed `Omitted` only stops
+ * emission, and the wrapped entry still resolves for any compute field reading
+ * it (`object/Fabricator.ts`). Every other entry reads nothing.
  */
 export function readsOf(entry: Entry): ReadonlyArray<string> {
+  if (entry[Kind] === "object.partial") {
+    if (Fixed in entry && entry[Fixed] !== Omitted) return [];
+    return readsOf((entry[Meta] as { definition: Entry }).definition);
+  }
   if (Fixed in entry) return [];
   if (entry[Kind] !== "object.compute") return [];
   return (entry[Meta] as { dependencies: ReadonlyArray<string> }).dependencies;
+}
+
+/**
+ * Per stage, every key whose version there some entry reads: what
+ * `recursive/Terminate.ts` needs to tell an `object.partial` version that may
+ * go unfabricated from one a compute field depends on.
+ */
+export function readVersions(
+  stages: Stages,
+): ReadonlyArray<ReadonlySet<string>> {
+  const read = stages.map(() => new Set<string>());
+  stages.forEach((stage, at) => {
+    for (const key of Object.keys(stage)) {
+      for (const dependency of readsOf(stage[key]!)) {
+        const from = stageOf(stages, dependency, at);
+        if (from !== -1) read[from]!.add(dependency);
+      }
+    }
+  });
+  return read;
 }
 
 /**
