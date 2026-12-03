@@ -31,17 +31,37 @@ const every = T.partial(User);
 const some = T.partial(User, ["last", "name"]);
 const rebased = every.rebase({ first: T.always("Ada") });
 
-/** A computed field added after `T.partial` reads its inputs as optional. */
+/**
+ * A computed field added after `T.partial` reads the object as it is emitted,
+ * so every key that may be left out is optional to it.
+ */
 every.refine(({ compute }) => ({
   initial: compute(T.string)
-    .from(["first"])
+    .from(["first", "nick", "note"])
     .as(({ fabricated }) => {
       const narrowed: Expect<
-        Equal<Flat<typeof fabricated>, { first?: string }>
+        Equal<
+          Flat<typeof fabricated>,
+          { first?: string; nick?: "n"; note?: "o" | undefined }
+        >
       > = true;
       void narrowed;
-      return fabricated.first?.[0] ?? "";
+      return fabricated.first ?? "";
     }),
+  whole: compute(T.string).as(({ fabricated }) => {
+    const whole: Expect<
+      Equal<Flat<typeof fabricated>, Flat<Fabricated<typeof every>>>
+    > = true;
+    void whole;
+    return fabricated.name ?? "";
+  }),
+}));
+
+/** The result's own value type still leaves those keys optional. */
+const refined = every.refine(({ compute }) => ({
+  initial: compute(T.string)
+    .from(["first"])
+    .as(({ fabricated }) => fabricated.first ?? ""),
 }));
 
 export type Assertions = [
@@ -77,6 +97,20 @@ export type Assertions = [
    */
   Expect<Equal<Flat<Fabricated<typeof rebased>>["first"], "Ada">>,
   Expect<Equal<Flat<Fabricated<typeof rebased>>["name"], string | undefined>>,
+  Expect<
+    Equal<
+      Flat<Fabricated<typeof refined>>,
+      {
+        id?: number;
+        first?: string;
+        last?: string;
+        nick?: "n";
+        note?: "o" | undefined;
+        name?: string;
+        initial: string;
+      }
+    >
+  >,
 ];
 
 /**

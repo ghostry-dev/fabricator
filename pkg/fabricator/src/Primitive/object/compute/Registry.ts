@@ -9,10 +9,20 @@ import type { Resolved, Source } from "./Types.ts";
  * `.as` resolver depends on, and what `.from([...])` may name. Checked at
  * runtime as well as by type, since a cast or a built Fabricator's widened type
  * can reach `.from` with a key the base never had.
+ *
+ * `partial` is the keys of `base` that `T.partial` made optional. A field
+ * minted here reads those as they are emitted (`Types.ts`'s `emitted`), which
+ * is what its type, `Fabricated` of the base, says it is handed.
  */
 function make<$Definition extends Definition>(
   base: ReadonlyArray<string>,
+  partial: ReadonlyArray<string>,
 ): Computer<$Definition> {
+  const meta = (dependencies: ReadonlyArray<string>) => {
+    const emitted = dependencies.filter((key) => partial.includes(key));
+    return { dependencies, ...(emitted.length > 0 ? { emitted } : undefined) };
+  };
+
   return <const $Source extends Source>(source: $Source) => {
     type $Fabricated = Fabricated<$Definition>;
 
@@ -24,7 +34,7 @@ function make<$Definition extends Definition>(
       ): Schema<$Fabricated, $Source> =>
         Schema({
           [Kind]: "object.compute",
-          [Meta]: { source, resolve, dependencies: base },
+          [Meta]: { source, resolve, ...meta(base) },
         }),
 
       from: <const $Keys extends ReadonlyArray<keyof $Definition & string>>(
@@ -50,7 +60,7 @@ function make<$Definition extends Definition>(
           ): Schema<$Narrowed, $Source> =>
             Schema({
               [Kind]: "object.compute",
-              [Meta]: { source, resolve, dependencies: keys },
+              [Meta]: { source, resolve, ...meta(keys) },
             }),
         };
       },

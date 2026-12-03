@@ -19,6 +19,7 @@ import {
 import { isObjectSchema, Schema } from "./Schema.ts";
 import {
   firstStageOf,
+  stageOf,
   prune,
   stageKeys,
   toDefinition,
@@ -138,7 +139,14 @@ function make<
     },
 
     refine: (refiner) => {
-      const compute = computer<$Definition>(order);
+      /**
+       * A compute field minted here reads a key `T.partial` made optional as it
+       * is emitted (`compute/Types.ts`'s `emitted`).
+       */
+      const compute = computer<$Definition>(
+        order,
+        order.filter((key) => isObjectPartialSchema(definition[key]!)),
+      );
       const refinement = normalizeDefinition(
         refiner({ base: schema, compute }),
       );
@@ -475,9 +483,20 @@ export function partialize(
     const entry = definition[key]!;
     if ((named && !named.has(key)) || isPresenceSchema(entry)) continue;
 
+    let deepest: number | undefined;
+    for (const stage of stages.slice(0, stageOf(stages, key))) {
+      const earlier = stage[key];
+      if (earlier && isObjectPartialSchema(earlier)) {
+        deepest = Math.max(deepest ?? -1, earlier[Meta].depth ?? 0);
+      }
+    }
+
     wrapped[key] = PartialSchema({
       [Kind]: "object.partial",
-      [Meta]: { definition: entry },
+      [Meta]: {
+        definition: entry,
+        ...(deepest === undefined ? undefined : { depth: deepest + 1 }),
+      },
     });
   }
 

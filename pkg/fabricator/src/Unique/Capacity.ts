@@ -2,7 +2,9 @@ import { effectiveDiscrete, effectiveDiscreteBigint } from "../Bound.ts";
 import { isDrawable } from "../Distribution/index.ts";
 import { toEpochRange } from "../Primitive/date/Defaults.ts";
 import { toStringDomain } from "../Primitive/string/Capacity.ts";
+import { isObjectPartialSchema } from "../Primitive/object/partial/Schema.ts";
 import { toSchema } from "../Schema/Core.ts";
+import type { AnySchema } from "../Schema/Types.ts";
 import { Fixed, Kind, Meta, Omitted, type Buildable } from "../Types.ts";
 import { toNumberCapacity, toRangeCapacity } from "./Distinct.ts";
 import { toDistinctValues } from "./Strategy.ts";
@@ -153,6 +155,8 @@ function toLeafCapacity(
   }
 }
 
-function isFixedOmittedPartial(field: any): boolean {
-  return field[Kind] === "object.partial" && field[Fixed] === Omitted;
+function isFixedOmittedPartial(field: AnySchema): boolean {
+  return (
+    isObjectPartialSchema(field) && Fixed in field && field[Fixed] === Omitted
+  );
 }

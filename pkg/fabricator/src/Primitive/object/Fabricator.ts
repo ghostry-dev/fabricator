@@ -97,12 +97,15 @@ export type Fields = Record<string, BaseFabricator<unknown>>;
  * earlier version of an overridden key still reads that version.
  *
  * An `object.partial` entry (`T.partial`) decides only whether its key is
- * emitted. Its value comes from the entry it wraps — drawn in phase 1, or
+ * present. Its value comes from the entry it wraps — drawn in phase 1, or
  * resolved in phase 2 when that is a compute field — whenever the key is
- * emitted or some compute field reads that version, so a reader is always
- * handed a value and every emitted key is the value the source object would
- * have produced. An override value forces the key present and is what readers
- * read; `Omitted` and `Present` (`Types.ts`) only switch emission.
+ * present or some compute field from before `T.partial` reads that version, so
+ * such a reader is always handed a value and every emitted key is the value the
+ * source object would have produced. A compute field minted after `T.partial`
+ * reads the key as emitted (`compute/Types.ts`'s `emitted`): handed only when
+ * present, so it sees what the object holds. An override value forces the key
+ * present and is what every reader reads; `Omitted` and `Present` (`Types.ts`)
+ * switch presence alone.
  */
 export function Fabricator<$Definition extends Definition>(
   context: FabricatorContext<Schema<$Definition>>,
@@ -167,23 +170,30 @@ export function Fabricator<$Definition extends Definition>(
         inner,
         visible: fields[key] === field,
         reads: isObjectComputeFabricator(inner)
-          ? inner[Meta].dependencies.map(
-              (dependency) =>
-                [dependency, stageOf(stages, dependency, at)] as const,
-            )
+          ? inner[Meta].dependencies.map((dependency) => ({
+              dependency,
+              from: stageOf(stages, dependency, at),
+              emitted: inner[Meta].emitted?.includes(dependency) ?? false,
+            }))
           : [],
       };
     }),
   );
 
   /**
-   * Per stage, the keys whose version there some compute entry reads. An
-   * `object.partial` version in here is fabricated even when its key is not
-   * emitted, so its readers are handed the value their resolver is typed for.
+   * Per stage, the keys whose version there some compute entry reads, split by
+   * how (`compute/Types.ts`'s `emitted`). An `object.partial` version in
+   * `consumed` is fabricated even when its key is not emitted, so a compute
+   * field from before `T.partial` is handed every input. One in `observed`
+   * rolls its presence even when hidden, since a compute field after
+   * `T.partial` is handed it only when present.
    */
   const consumed = stages.map(() => new Set<string>());
+  const observed = stages.map(() => new Set<string>());
   for (const { reads } of entries) {
-    for (const [dependency, from] of reads) consumed[from]?.add(dependency);
+    for (const { dependency, from, emitted } of reads) {
+      (emitted ? observed : consumed)[from]?.add(dependency);
+    }
   }
 
   const fabricate = (
@@ -198,8 +208,11 @@ export function Fabricator<$Definition extends Definition>(
     /** Each stage's fabricated values; an absent key has no entry. */
     const values = stages.map(() => new Map<string, unknown>());
     const deferred: Array<(typeof entries)[number]> = [];
-    /** Visible `object.partial` keys whose presence came up absent. */
-    const absent = new Set<string>();
+    /**
+     * Per stage, the `object.partial` keys whose presence came up absent: left
+     * out of the result when visible, and out of every `emitted` read.
+     */
+    const absent = stages.map(() => new Set<string>());
 
     /**
      * Fabricate an entry's value — the wrapped one, for `object.partial` — now,
@@ -226,7 +239,7 @@ export function Fabricator<$Definition extends Definition>(
          * whenever it is emitted or read.
          */
         if (partial && (value === Omitted || value === Present)) {
-          if (value === Omitted) absent.add(key);
+          if (value === Omitted) absent[at]!.add(key);
           if (value === Present || consumed[at]!.has(key)) evaluate(entry);
           continue;
         }
@@ -256,13 +269,13 @@ export function Fabricator<$Definition extends Definition>(
       /**
        * A hidden `object.partial` version is kept only because a compute field
        * reads it (`Stages.ts`'s `prune`), and is never emitted, so it rolls
-       * nothing.
+       * only when some compute field reads it as emitted.
        */
       if (partial) {
-        if (!visible || partial.present()) {
+        if ((!visible && !observed[at]!.has(key)) || partial.present()) {
           evaluate(entry);
         } else {
-          absent.add(key);
+          absent[at]!.add(key);
           if (consumed[at]!.has(key)) evaluate(entry);
         }
         continue;
@@ -286,7 +299,8 @@ export function Fabricator<$Definition extends Definition>(
 
     for (const { at, key, inner, reads } of deferred) {
       const input: PlainObject = {};
-      for (const [dependency, from] of reads) {
+      for (const { dependency, from, emitted } of reads) {
+        if (emitted && absent[from]?.has(dependency)) continue;
         const read = values[from];
         if (read?.has(dependency)) input[dependency] = read.get(dependency);
       }
@@ -299,8 +313,9 @@ export function Fabricator<$Definition extends Definition>(
 
     const fabricated: PlainObject = {};
     for (const key of Object.keys(fields)) {
-      if (absent.has(key)) continue;
-      const read = values[stageOf(stages, key)]!;
+      const at = stageOf(stages, key);
+      if (absent[at]!.has(key)) continue;
+      const read = values[at]!;
       if (read.has(key)) fabricated[key] = read.get(key);
     }
 

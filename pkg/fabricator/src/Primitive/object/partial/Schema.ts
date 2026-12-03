@@ -13,7 +13,7 @@ import {
   type SatisfiesThis,
 } from "../../../Schema/Satisfies.ts";
 import type { AnySchema } from "../../../Schema/Types.ts";
-import { Kind } from "../../../Types.ts";
+import { Kind, type Buildable } from "../../../Types.ts";
 import type { Core, Definition, Fabricated } from "./Types.ts";
 
 /**
@@ -75,5 +75,16 @@ export function Schema<
 export function isObjectPartialSchema(
   candidate: AnySchema,
 ): candidate is Schema {
+  return candidate[Kind] === "object.partial";
+}
+
+/**
+ * For a caller handed a Schema or a built Fabricator (`Constructor.ts`'s
+ * `construct`). Narrows to `Core`, the shape the two share, never `Schema`,
+ * whose methods a built Fabricator does not have.
+ */
+export function isObjectPartial(
+  candidate: Buildable,
+): candidate is Buildable & Core {
   return candidate[Kind] === "object.partial";
 }

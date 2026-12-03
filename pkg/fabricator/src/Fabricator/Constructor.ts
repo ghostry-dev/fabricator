@@ -340,15 +340,23 @@ export function Constructor(
       /**
        * The wrapped entry is built at this node's own `path`, as `buildField`
        * builds it, so it draws on the stream it had before `T.partial` wrapped
-       * it; the two traces differ by `kind`. Outside an object there is no
-       * emission to decide, so this fabricates like `object.omittable`, and a
-       * wrapped compute field throws `DetachedComputeError` here.
+       * it; the two traces differ by `kind`, and by `toRollPath` when this
+       * wrapper is stacked on another. Outside an object there is no emission
+       * to decide, so this fabricates like `object.omittable`, and a wrapped
+       * compute field throws `DetachedComputeError` here.
        */
       case "object.partial": {
         const s = schema as Primitive.object.partial.Schema;
         const inner = make(s[Meta].definition, path, context);
         return Primitive.object.partial.Fabricator(
-          { ...common, schema: s },
+          {
+            ...common,
+            trace: context.toTrace(
+              Primitive.object.partial.toRollPath(path, s[Meta]),
+              kind,
+            ),
+            schema: s,
+          },
           inner,
         );
       }
@@ -428,15 +436,21 @@ export function Constructor(
      * while `Omitted` is never emitted and leaves the wrapped entry to
      * fabricate for its readers.
      */
-    if (fieldSchema[Kind] === "object.partial") {
-      const s = fieldSchema as Primitive.object.partial.Schema;
-      const inner = buildField(s[Meta].definition, fieldPath, context);
+    if (Primitive.object.partial.isObjectPartialSchema(fieldSchema)) {
+      const inner = buildField(
+        fieldSchema[Meta].definition,
+        fieldPath,
+        context,
+      );
       const built = Primitive.object.partial.Fabricator(
         {
           algorithm: context.algorithm,
-          trace: context.toTrace(fieldPath, "object.partial"),
+          trace: context.toTrace(
+            Primitive.object.partial.toRollPath(fieldPath, fieldSchema[Meta]),
+            "object.partial",
+          ),
           exhaustion: context.exhaustion,
-          schema: s,
+          schema: fieldSchema,
         },
         inner,
       );
@@ -453,30 +467,28 @@ export function Constructor(
         return omitted;
       }
 
-      const definition = s[Meta].definition as any;
+      const definition = fieldSchema[Meta].definition;
       const fixed: Primitive.object.partial.Fabricator = {
         ...built,
         present: () => true,
         fabricate: () => value,
         [Children]: {
           ...inner,
-          [Kind]:
-            inner[Kind] === "object.compute"
-              ? definition[Meta].source[Kind]
-              : inner[Kind],
+          [Kind]: Primitive.object.compute.isObjectComputeSchema(definition)
+            ? definition[Meta].source[Kind]
+            : inner[Kind],
           fabricate: () => value,
         },
       };
       return fixed;
     }
 
-    if (fieldSchema[Kind] === "object.compute") {
-      const s = fieldSchema as Primitive.object.compute.Schema<any, any>;
+    if (Primitive.object.compute.isObjectComputeSchema(fieldSchema)) {
       const built = Primitive.object.compute.Fabricator({
         algorithm: context.algorithm,
         trace: context.toTrace(fieldPath, "object.compute"),
         exhaustion: context.exhaustion,
-        schema: s,
+        schema: fieldSchema,
       });
 
       if (!(Fixed in fieldSchema)) return built;
@@ -489,7 +501,11 @@ export function Constructor(
        * field.
        */
       const value = fieldSchema[Fixed];
-      return { ...built, [Kind]: s[Meta].source[Kind], fabricate: () => value };
+      return {
+        ...built,
+        [Kind]: fieldSchema[Meta].source[Kind],
+        fabricate: () => value,
+      };
     }
 
     if (Fixed in fieldSchema) {
@@ -550,7 +566,16 @@ export function Constructor(
       ancestry,
       exhaustion,
     );
-    const made = make(schema, options.path ?? [], context);
+    const pinned = options.path ?? [];
+    /**
+     * A stacked `object.partial`'s trace carries its roll's path, not the one
+     * `make` takes. Undone only here, where a replayed path enters: deeper in
+     * `make`, a field that happens to be named like the suffix is a real one.
+     */
+    const path = Primitive.object.partial.isObjectPartial(schema)
+      ? Primitive.object.partial.toFieldPath(pinned, schema[Meta])
+      : pinned;
+    const made = make(schema, path, context);
     const adaptations = schema[Adaptation];
 
     /**

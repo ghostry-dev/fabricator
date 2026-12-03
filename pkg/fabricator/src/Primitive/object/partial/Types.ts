@@ -29,8 +29,21 @@ export type Fabricated<
   $Bindings extends unknown[] = [],
 > = FabricatedBy<$Definition, $Bindings>;
 
+/**
+ * `depth` is one more than the deepest `object.partial` version of the same key
+ * beneath this one when `T.partial` made it (`object/Registry.ts`'s
+ * `partialize`), a version with no `depth` being `0`, and is absent with none
+ * beneath. It only tells versions apart: an earlier one may have been pruned,
+ * so it is not a count of them. Every version of a key is built at the same
+ * path, and a hidden version still rolls when a compute field reads it as
+ * emitted, so two partial versions of one key can both roll in one call:
+ * `depth` keeps their rolls on separate streams (`Fabricator.ts`'s
+ * `toRollPath`). Stored rather than recounted, so pruning an earlier version
+ * never moves a later one's stream.
+ */
 export type Meta<$Definition extends Definition = Definition> = {
   definition: $Definition;
+  depth?: number;
 };
 
 export interface Core<

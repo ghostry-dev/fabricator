@@ -5,6 +5,7 @@ import type { AnySchema } from "../../Schema/Types.ts";
 import { Adaptation, Fixed, Kind, Meta, Omitted } from "../../Types.ts";
 import { never } from "../../Utility/Core.ts";
 import type { PlainObject } from "../../Utility/Types.ts";
+import { isObjectPartialSchema } from "../object/partial/Schema.ts";
 import { readVersions, toDefinition } from "../object/Stages.ts";
 import { toStatedSize } from "../record/Admits.ts";
 
@@ -122,9 +123,12 @@ function terminateAt(schema: any, path: ReadonlyArray<string>): AnySchema {
       const read = readVersions(s[Meta].stages);
 
       /**
-       * An `object.partial` version a compute field reads is fabricated whether
-       * or not it is emitted (`object/Fabricator.ts`), so it cannot decline:
-       * the entry it wraps is terminated as a required field would be.
+       * An `object.partial` version a compute field from before `T.partial`
+       * reads is fabricated whether or not it is emitted
+       * (`object/Fabricator.ts`), so it cannot decline: the entry it wraps is
+       * terminated as a required field would be. One read only as emitted is
+       * not in `read`, and declines like an unread one: its reader is then
+       * handed nothing for it.
        */
       const terminateFields = (
         definition: Primitive.object.Definition,
@@ -132,9 +136,9 @@ function terminateAt(schema: any, path: ReadonlyArray<string>): AnySchema {
       ): Record<string, AnySchema> => {
         const next: Record<string, AnySchema> = {};
         for (const key of Object.keys(definition)) {
-          const entry: any = definition[key]!;
+          const entry = definition[key]!;
           next[key] =
-            entry[Kind] === "object.partial" && read[at]!.has(key)
+            isObjectPartialSchema(entry) && read[at]!.has(key)
               ? keepFixed(
                   entry,
                   withMeta(entry, {

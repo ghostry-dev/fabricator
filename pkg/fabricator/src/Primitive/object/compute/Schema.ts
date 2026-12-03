@@ -20,7 +20,8 @@ import type { Core, Resolved, Source } from "./Types.ts";
 
 /**
  * The fields a `.from([...])` resolver is handed: only the named ones, each
- * keeping its own `?:` (an omittable or optional dependency may be absent).
+ * keeping its own `?:` (an omittable, optional, or `T.partial` dependency may
+ * be absent).
  */
 export type Narrowed<
   $Definition extends object.Definition,

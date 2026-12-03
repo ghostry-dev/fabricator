@@ -1,6 +1,6 @@
 import { FabricatorError, initialize, Omitted } from "@ghostry/fabricator";
 import { Adaptation } from "@ghostry/fabricator/adapting";
-import { Kind, Meta } from "@ghostry/fabricator/internal";
+import { Children, Kind, Meta } from "@ghostry/fabricator/internal";
 import { describe, expect, test } from "./index.ts";
 
 /**
@@ -171,6 +171,171 @@ describe("coherence with the source", () => {
     for (const result of results) {
       expect(result.name).toMatch(/^\S{3,8} \S{3,8}$/);
     }
+  });
+
+  test("a computed field added after `T.partial` is handed exactly the keys the object holds", () => {
+    const { T, Fabricator, User } = setup("partial-refine-reader");
+
+    /**
+     * Collected rather than asserted inside the resolver, so a mismatch fails
+     * this test instead of surfacing from deep in `fabricate()`.
+     */
+    const handed: Array<Record<string, unknown>> = [];
+    const built = new Fabricator(
+      T.partial(User).refine(({ compute }) => ({
+        initial: compute(T.string).as(({ fabricated }) => {
+          handed.push({ ...fabricated });
+          return fabricated.first?.[0] ?? "-";
+        }),
+      })),
+    );
+
+    const results = [
+      ...sample(() => built.fabricate()),
+      built.fabricate({ first: Omitted }),
+      built.fabricate({ first: "Zed" }),
+    ];
+
+    expect(handed).toHaveLength(results.length);
+    results.forEach((result, i) => {
+      const { initial, ...rest } = result;
+      expect(handed[i]).toEqual(rest);
+      expect(initial).toBe(result.first?.[0] ?? "-");
+    });
+    expect(results.some((result) => !("first" in result))).toBe(true);
+    expect(results.some((result) => "first" in result)).toBe(true);
+    expect(handed.at(-2)).not.toHaveProperty("first");
+    expect(handed.at(-1)).toHaveProperty("first", "Zed");
+  });
+
+  test("a hidden partial version read after `T.partial` still rolls", () => {
+    const { T, Fabricator, User } = setup("partial-refine-hidden");
+
+    const Replaced = T.partial(User, ["first"]).refine(({ compute }) => ({
+      first: compute(T.string)
+        .from(["first"])
+        .as(({ fabricated }) => fabricated.first ?? "anon"),
+    }));
+    const Picked = T.pick(
+      T.partial(User, ["first"]).refine(({ compute }) => ({
+        initial: compute(T.string)
+          .from(["first"])
+          .as(({ fabricated }) => fabricated.first?.[0] ?? "-"),
+      })),
+      ["initial"],
+    );
+
+    const replaced = sample(() => new Fabricator(Replaced).fabricate().first);
+    const picked = sample(() => new Fabricator(Picked).fabricate().initial);
+
+    expect(replaced).toContain("anon");
+    expect(replaced.some((first) => first !== "anon")).toBe(true);
+    expect(picked).toContain("-");
+    expect(picked.some((initial) => initial !== "-")).toBe(true);
+  });
+
+  test("a partial version stacked on an earlier one rolls on its own stream", () => {
+    const { T, Fabricator, User } = setup("partial-stacked");
+
+    const Twice = T.partial(
+      T.partial(User, ["first"]).refine(({ compute }) => ({
+        first: compute(T.string)
+          .from(["first"])
+          .as(({ fabricated }) => fabricated.first ?? "anon"),
+      })),
+      ["first"],
+    );
+
+    const built = new Fabricator(Twice);
+    const firsts = sample(() => built.fabricate()).map((result) =>
+      "first" in result ? result.first : undefined,
+    );
+
+    /**
+     * On one shared stream, both rolls would land alike on every call, and an
+     * emitted `first` would never be "anon".
+     */
+    expect(firsts).toContain("anon");
+    expect(firsts).toContain(undefined);
+    expect(firsts.some((first) => first && first !== "anon")).toBe(true);
+  });
+});
+
+describe("replay", () => {
+  /**
+   * `first` made partial once, replaced by a computed field, replaced by a
+   * drawn one, and made partial again. `seen` still reads the earlier version,
+   * so the later wrapper is stacked on it and wraps a value that draws.
+   */
+  function stacked(salt: string) {
+    const instance = initialize({ salt, clock: "derived" });
+    const { T } = instance;
+
+    const Once = T.partial(
+      T.object({ first: T.string.whereby({ length: 6 }) }),
+    );
+    const Twice = T.partial(
+      Once.refine(({ compute }) => ({
+        seen: compute(T.boolean)
+          .from(["first"])
+          .as(({ fabricated }) => "first" in fabricated),
+        first: compute(T.string).as(() => "replaced"),
+      })).extend(() => ({ first: T.string.whereby({ length: 10 }) })),
+      ["first"],
+    );
+
+    return { ...instance, Once, Twice };
+  }
+
+  test("a partial field's trace replays its presence and its value", () => {
+    const { T, Fabricator, Once, Twice } = stacked("partial-replay");
+
+    for (const [schema, path] of [
+      [Once, ["first"]],
+      [Twice, ["first", "partial", "1"]],
+    ] as const) {
+      for (const [prefix, node] of [
+        [[], new Fabricator(schema)[Children].first!],
+        [
+          ["user"],
+          (new Fabricator(T.object({ user: schema }))[Children].user as any)[
+            Children
+          ].first,
+        ],
+      ] as const) {
+        expect(node.trace.path).toEqual([...prefix, ...path]);
+
+        const entry = schema[Meta].definition.first!;
+        const replay: any = new Fabricator(entry, node.trace);
+        const again: any = new Fabricator(entry, replay.trace);
+
+        expect(replay.trace).toEqual(node.trace);
+        expect(replay[Children].trace).toEqual(node[Children].trace);
+
+        const drawn = sample(() => node.fabricate());
+        expect(sample(() => replay.fabricate())).toEqual(drawn);
+        expect(sample(() => again.fabricate())).toEqual(drawn);
+        expect(new Set(drawn.map((value) => value === Omitted)).size).toBe(2);
+      }
+    }
+  });
+
+  test("a position that only looks like a stacked field's roll path is kept", () => {
+    const { T, Fabricator, Twice } = stacked("partial-replay-lookalike");
+
+    const entry = Twice[Meta].definition.first!;
+    const built: any = new Fabricator(
+      T.object({ partial: T.tuple([T.always(0), entry]) }),
+    );
+    const node = built[Children].partial[Children][1];
+
+    expect(node[Children].trace.path).toEqual(["partial", "1"]);
+    expect(node.trace.path).toEqual(["partial", "1", "partial", "1"]);
+
+    const replay: any = new Fabricator(entry, node.trace);
+    expect(sample(() => replay.fabricate())).toEqual(
+      sample(() => node.fabricate()),
+    );
   });
 });
 
@@ -433,7 +598,35 @@ describe("recursion", () => {
     }
   });
 
-  test("a partial field over `self` that a computed field reads cannot decline", () => {
+  test("a partial field over `self` read only after `T.partial` declines", () => {
+    const { T, Fabricator } = initialize({ salt: "partial-recursive-emitted" });
+
+    const Chain = T.recursive((self) =>
+      T.partial(
+        T.object({
+          value: T.number.integer.whereby({ min: 0, max: 9 }),
+          next: self,
+        }),
+        ["next"],
+      ).refine(({ compute }) => ({
+        linked: compute(T.boolean)
+          .from(["next"])
+          .as(({ fabricated }) => "next" in fabricated),
+      })),
+    ).whereby({ depth: { max: 3 } });
+
+    const built = new Fabricator(Chain);
+    type Node = { next?: Node; linked: boolean };
+    const check = (node: Node, depth: number): void => {
+      expect(node.linked).toBe("next" in node);
+      expect(depth).toBeLessThanOrEqual(3);
+      if (node.next) check(node.next, depth + 1);
+    };
+
+    for (const result of sample(() => built.fabricate(), 50)) check(result, 0);
+  });
+
+  test("a partial field over `self` that a computed field from before `T.partial` reads cannot decline", () => {
     const { T } = initialize({ salt: "partial-recursive-read" });
 
     expect(() =>

@@ -51,6 +51,40 @@ export type Fabricator<
     | typeof Omitted;
 };
 
+/**
+ * The path this field's presence roll is traced at: the field's own, or, for a
+ * partial version stacked on an earlier one of the same key, a path beneath it
+ * that only `depth` names (`Types.ts`'s `Meta`).
+ */
+export function toRollPath(
+  path: ReadonlyArray<string>,
+  meta: ThisMeta,
+): ReadonlyArray<string> {
+  return [...path, ...toRollSuffix(meta)];
+}
+
+/**
+ * The inverse of {@link toRollPath}: the field's own path, given the path its
+ * roll was traced at. A replayed trace carries the roll's path, and the wrapped
+ * entry is built at the field's. A path without the suffix is already the
+ * field's.
+ */
+export function toFieldPath(
+  path: ReadonlyArray<string>,
+  meta: ThisMeta,
+): ReadonlyArray<string> {
+  const suffix = toRollSuffix(meta);
+  const at = path.length - suffix.length;
+
+  return suffix.every((segment, i) => path[at + i] === segment)
+    ? path.slice(0, at)
+    : path;
+}
+
+function toRollSuffix(meta: ThisMeta): ReadonlyArray<string> {
+  return meta.depth === undefined ? [] : ["partial", String(meta.depth)];
+}
+
 export function isObjectPartialFabricator(
   candidate: BaseFabricator<unknown>,
 ): candidate is Fabricator {

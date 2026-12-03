@@ -79,7 +79,23 @@ export function readsOf(entry: Entry): ReadonlyArray<string> {
 }
 
 /**
- * Per stage, every key whose version there some entry reads: what
+ * The part of {@link readsOf} an entry reads as it is emitted: a compute field's
+ * `emitted` (`compute/Types.ts`), under the same rules for `[Fixed]` and
+ * `object.partial`.
+ */
+export function emittedOf(entry: Entry): ReadonlyArray<string> {
+  if (entry[Kind] === "object.partial") {
+    if (Fixed in entry && entry[Fixed] !== Omitted) return [];
+    return emittedOf((entry[Meta] as { definition: Entry }).definition);
+  }
+  if (Fixed in entry) return [];
+  if (entry[Kind] !== "object.compute") return [];
+  return (entry[Meta] as { emitted?: ReadonlyArray<string> }).emitted ?? [];
+}
+
+/**
+ * Per stage, every key whose version there some entry reads whether or not it
+ * is emitted — {@link readsOf} less {@link emittedOf}: what
  * `recursive/Terminate.ts` needs to tell an `object.partial` version that may
  * go unfabricated from one a compute field depends on.
  */
@@ -89,7 +105,9 @@ export function readVersions(
   const read = stages.map(() => new Set<string>());
   stages.forEach((stage, at) => {
     for (const key of Object.keys(stage)) {
+      const emitted = emittedOf(stage[key]!);
       for (const dependency of readsOf(stage[key]!)) {
+        if (emitted.includes(dependency)) continue;
         const from = stageOf(stages, dependency, at);
         if (from !== -1) read[from]!.add(dependency);
       }

@@ -68,11 +68,20 @@ export type Resolved<$Source, $Bindings extends unknown[] = []> = FabricatedBy<
  * fields, each at the version current before this field's stage
  * (`object/Stages.ts`), and leaves out an omitted one rather than passing
  * `undefined`. `T.pick`/`T.omit` keep exactly those versions fabricated.
+ *
+ * `emitted` is the dependencies this field reads as they are emitted: each one
+ * `T.partial` had made optional in the `.refine()` stage's base. One is handed
+ * to the resolver only when its key is present, whether or not it was
+ * fabricated, so a resolver can branch on what the object holds. Every other
+ * dependency is handed whenever it was fabricated, which for an
+ * `object.partial` version is always, so a compute field from before
+ * `T.partial` stays coherent with its inputs. Absent when empty.
  */
 export type Meta<$Fabricated, $Source extends Source> = {
   source: $Source;
   resolve: (params: { fabricated: $Fabricated }) => Resolved<$Source>;
   dependencies: ReadonlyArray<string>;
+  emitted?: ReadonlyArray<string>;
 };
 
 export interface Core<
