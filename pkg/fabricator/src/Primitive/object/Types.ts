@@ -95,10 +95,43 @@ type ReadKeys<$Definition extends Definition> = {
 }[keyof $Definition];
 
 /**
+ * The keys of a resolver's input it must be handed: not optional. Tested as `{}
+ * extends Pick<…>`, never `undefined extends …`, which would take a required
+ * key whose value may be `undefined` (`T.undefinable`) for an optional one.
+ */
+type RequiredKeys<$Input> = {
+  [$K in keyof $Input]-?: {} extends Pick<$Input, $K> ? never : $K;
+}[keyof $Input];
+
+/**
+ * {@link ReadKeys} narrowed to those some reader must be handed. `.extend()` may
+ * not give one of these a kind that can leave it out: a reader's value check
+ * sees only the value type, which `T.omittable` and `T.partial` leave
+ * unchanged.
+ */
+type RequiredReadKeys<$Definition extends Definition> = {
+  [$K in keyof $Definition]: Exclude<
+    RequiredKeys<ReaderInput<$Definition[$K]>>,
+    $K
+  >;
+}[keyof $Definition];
+
+/** Whether an entry of this kind can leave its key out of the object. */
+type MayOmit<$Entry> = $Entry extends { [Kind]: PresenceKind } ? true : false;
+
+/**
+ * The error for a field some compute entry must be handed, given a kind that
+ * can leave it out.
+ */
+type OmittedByReader<$Key> =
+  `"${$Key & string}" is read by a computed field that requires it, so it cannot be made optional`;
+
+/**
  * What `.extend(...)` may return: {@link PlainFields}, and a field some compute
  * entry reads keeps a type that reader can take. `.extend()` replaces a field
  * where it stands, so a reader would otherwise be handed a value its resolver
- * was not typed for. A field nothing reads may change type freely.
+ * was not typed for, or no value at all where it requires one ({@link
+ * RequiredReadKeys}). A field nothing reads may change type freely.
  */
 export type Extension<
   $Definition extends Definition,
@@ -106,11 +139,16 @@ export type Extension<
 > = {
   [$K in keyof $Extension]: IsCompute<$Extension[$K]> extends true
     ? ComputeOutsideRefine
-    : $K extends ReadKeys<$Definition> & keyof $Definition
-      ? [FabricatedBy<$Extension[$K]>] extends [FabricatedBy<$Definition[$K]>]
-        ? $Extension[$K]
-        : `"${$K & string}" is read by a computed field, so it must keep its type`
-      : $Extension[$K];
+    : [MayOmit<$Extension[$K]>, $K] extends [
+          true,
+          RequiredReadKeys<$Definition>,
+        ]
+      ? OmittedByReader<$K>
+      : $K extends ReadKeys<$Definition> & keyof $Definition
+        ? [FabricatedBy<$Extension[$K]>] extends [FabricatedBy<$Definition[$K]>]
+          ? $Extension[$K]
+          : `"${$K & string}" is read by a computed field, so it must keep its type`
+        : $Extension[$K];
 };
 
 /**
@@ -143,9 +181,18 @@ type InputKeys<$Definition extends Definition> = {
 }[keyof $Definition];
 
 /**
+ * {@link InputKeys} narrowed to those some reader must be handed, its own key
+ * included, as {@link RequiredReadKeys} is for `.extend()`.
+ */
+type RequiredInputKeys<$Definition extends Definition> = {
+  [$K in keyof $Definition]: RequiredKeys<ReaderInput<$Definition[$K]>>;
+}[keyof $Definition];
+
+/**
  * What `.rebase(...)` may take: {@link PlainFields} naming only visible keys and
  * keys a visible compute entry reads (hidden ones included), each of a type
- * every compute entry reading that key can take.
+ * every compute entry reading that key can take, and of a kind that can leave
+ * it out only if none of them requires it ({@link RequiredInputKeys}).
  */
 export type Rebase<
   $Definition extends Definition,
@@ -154,9 +201,14 @@ export type Rebase<
   [$K in keyof $Rebase]: IsCompute<$Rebase[$K]> extends true
     ? ComputeOutsideRefine
     : $K extends keyof $Definition | InputKeys<$Definition>
-      ? ReadersAccept<$Definition, $K, FabricatedBy<$Rebase[$K]>> extends true
-        ? $Rebase[$K]
-        : `"${$K & string}" is read by a computed field, so it must keep its type`
+      ? [MayOmit<$Rebase[$K]>, $K] extends [
+          true,
+          RequiredInputKeys<$Definition>,
+        ]
+        ? OmittedByReader<$K>
+        : ReadersAccept<$Definition, $K, FabricatedBy<$Rebase[$K]>> extends true
+          ? $Rebase[$K]
+          : `"${$K & string}" is read by a computed field, so it must keep its type`
       : `"${$K & string}" is not a field of this object`;
 };
 

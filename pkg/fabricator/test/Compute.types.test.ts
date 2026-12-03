@@ -51,6 +51,39 @@ const Shouted = T.object({
 }));
 Shouted.extend(() => ({ name: T.number.integer }));
 
+/**
+ * A field a compute field requires cannot become one that may be left out,
+ * though its value type is unchanged. One nothing reads, one only its own
+ * replacement reads, and one its readers already take as optional can.
+ */
+// @ts-expect-error `greeting` requires `name`.
+Greeted.extend(() => ({ name: T.omittable(T.always("grace")) }));
+// @ts-expect-error `greeting` requires `name`.
+Greeted.extend(() => ({ name: T.optional(T.always("grace")) }));
+Greeted.extend(() => ({ note: T.omittable(T.always("x")) }));
+Shouted.extend(() => ({ name: T.omittable(T.always("x")) }));
+
+const Loose = T.object({ name: T.omittable(T.always("ada")) }).refine(
+  ({ compute }) => ({
+    greeting: compute(T.string)
+      .from(["name"])
+      .as(({ fabricated }) => `hi ${fabricated.name ?? "you"}`),
+  }),
+);
+Loose.extend(() => ({ name: T.omittable(T.always("ada")) }));
+Loose.rebase({ name: T.omittable(T.always("ada")) });
+
+/** A required key whose value may be `undefined` is still required. */
+const Unset = T.object({ name: T.undefinable(T.always("ada")) }).refine(
+  ({ compute }) => ({
+    greeting: compute(T.string)
+      .from(["name"])
+      .as(({ fabricated }) => `hi ${fabricated.name ?? "you"}`),
+  }),
+);
+// @ts-expect-error `greeting` requires `name`, which may be `undefined`.
+Unset.extend(() => ({ name: T.omittable(T.undefinable(T.always("ada"))) }));
+
 /* -------------------------------------------------------------------------- */
 /*  `.rebase()`: typed against what the schema's compute fields read.          */
 /* -------------------------------------------------------------------------- */
@@ -95,6 +128,8 @@ void (() => {
   Staged.rebase({ nope: T.always(1) });
   // @ts-expect-error a compute field passed to `.rebase`.
   Staged.rebase({ note: Staged[Meta].definition.greeting });
+  // @ts-expect-error `greeting`, and the `name` that replaced it, require `name`.
+  Staged.rebase({ name: T.omittable(T.always("ada")) });
 });
 
 /** A plain field nothing replaced takes the rebased type. */
@@ -123,4 +158,6 @@ void (() => {
   Picked.rebase({ name: T.number.integer });
   // @ts-expect-error nothing kept reads `note`, so it is not there.
   Picked.rebase({ note: T.always("x") });
+  // @ts-expect-error `greeting` requires the hidden `name`.
+  Picked.rebase({ name: T.omittable(T.always("ada")) });
 });

@@ -114,6 +114,23 @@ export type Assertions = [
 ];
 
 /**
+ * A compute field from before `T.partial` still requires its inputs, so they
+ * cannot be made optional again; one added after `T.partial` takes them as
+ * optional, so they can.
+ */
+// @ts-expect-error `name` requires `first`.
+every.extend(() => ({ first: T.omittable(T.always("Ada")) }));
+// @ts-expect-error `name` requires `first`.
+every.rebase({ first: T.omittable(T.always("Ada")) });
+T.partial(T.object({ first: T.always("Ada") }))
+  .refine(({ compute }) => ({
+    initial: compute(T.string)
+      .from(["first"])
+      .as(({ fabricated }) => fabricated.first?.[0] ?? ""),
+  }))
+  .extend(() => ({ first: T.omittable(T.always("Ada")) }));
+
+/**
  * Never called: each of these also throws at runtime, and this file still runs
  * under `bun test`.
  */
