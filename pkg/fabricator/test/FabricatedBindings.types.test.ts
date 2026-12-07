@@ -6,16 +6,7 @@ import type {
   Produces,
   Fabricated,
 } from "@ghostry/fabricator/internal";
-
-/**
- * Compile-time assertions — see `Fabrication.types.test.ts` for why `Equal`/
- * `Expect` are shaped this way.
- */
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-type Expect<_ extends true> = true;
+import type { Equals, Expect } from "@ghostry/harness";
 
 /* -------------------------------------------------------------------------- */
 /*  `Fabricated` threads a `$Bindings` tuple — a substitution slot for a self-     */
@@ -76,27 +67,27 @@ type R = RecursiveValue<Body>;
 
 export type ThreadingAssertions = [
   /** It resolves at all, rather than collapsing to `unknown`/`any`. */
-  Expect<Equal<Equal<R, unknown>, false>>,
-  Expect<Equal<Equal<R, any>, false>>,
+  Expect<Equals<Equals<R, unknown>, false>>,
+  Expect<Equals<Equals<R, any>, false>>,
 
   /** Every composite forwards bindings to its children. */
-  Expect<Equal<R["arr"], R[]>>,
-  Expect<Equal<R["tup"], [R, number]>>,
-  Expect<Equal<R["rec"], Record<string, R>>>,
-  Expect<Equal<R["cho"], R>>,
-  Expect<Equal<R["der"], R>>,
-  Expect<Equal<R["nul"], R | null>>,
+  Expect<Equals<R["arr"], R[]>>,
+  Expect<Equals<R["tup"], [R, number]>>,
+  Expect<Equals<R["rec"], Record<string, R>>>,
+  Expect<Equals<R["cho"], R>>,
+  Expect<Equals<R["der"], R>>,
+  Expect<Equals<R["nul"], R | null>>,
 
   /**
    * The boxed-read cases: these kinds' value types legitimately contain
    * `undefined`, which must survive.
    */
-  Expect<Equal<R["nsh"], R | null | undefined>>,
-  Expect<Equal<R["und"], R | undefined>>,
+  Expect<Equals<R["nsh"], R | null | undefined>>,
+  Expect<Equals<R["und"], R | undefined>>,
 
   /** And it stays precise several levels down, not just at the first hop. */
-  Expect<Equal<R["arr"][number]["arr"][number]["nul"], R | null>>,
-  Expect<Equal<R["rec"][string]["tup"], [R, number]>>,
+  Expect<Equals<R["arr"][number]["arr"][number]["nul"], R | null>>,
+  Expect<Equals<R["rec"][string]["tup"], [R, number]>>,
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -106,7 +97,7 @@ export type ThreadingAssertions = [
 
 export type UnchangedAssertions = [
   Expect<
-    Equal<
+    Equals<
       Fabricated<
         Primitive.object.Core<{
           a: Primitive.number.Core;
@@ -117,19 +108,19 @@ export type UnchangedAssertions = [
     >
   >,
   Expect<
-    Equal<
+    Equals<
       Fabricated<Primitive.nullish.Core<Primitive.number.Core>>,
       number | null | undefined
     >
   >,
   Expect<
-    Equal<
+    Equals<
       Fabricated<Primitive.undefinable.Core<Primitive.string.Core>>,
       string | undefined
     >
   >,
   Expect<
-    Equal<
+    Equals<
       Fabricated<
         Primitive.tuple.Core<
           readonly [Primitive.number.Core, Primitive.string.Core]
@@ -139,7 +130,7 @@ export type UnchangedAssertions = [
     >
   >,
   Expect<
-    Equal<
+    Equals<
       Fabricated<
         Primitive.derive.Core<
           readonly [Primitive.number.Core],

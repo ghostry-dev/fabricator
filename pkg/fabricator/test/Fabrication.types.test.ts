@@ -9,21 +9,12 @@ import {
   type Primitive,
 } from "@ghostry/fabricator/internal";
 import { expect, test } from "./index.ts";
+import type { Equals, Expect, Extends } from "@ghostry/harness";
 
 /**
- * Compile-time assertions. `Expect<Equal<A, B>>` fails to typecheck unless `A`
- * and `B` are the exact same type, so a wrong `Fabrication<...>` resolution
- * (e.g. an unexpected `never`) surfaces as a `tsc` error rather than passing
- * silently. `Extends` is the one-directional variant, paired up below where a
- * type carries an irrelevant `& {}` (from `Pretty`) that the strict `Equal`
- * would reject.
+ * `Extends` stands in for `Equals` below where a type carries an irrelevant `&
+ * {}` (from `Pretty`) that `Equals` would reject.
  */
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-type Extends<A, B> = A extends B ? true : false;
-type Expect<_ extends true> = true;
 
 const { T, Fabricator } = initialize({ types: registry });
 
@@ -149,25 +140,25 @@ const refinedSchema = T.object({ id: T.always(1) }).refine(({ compute }) => ({
 /* -------------------------------------------------------------------------- */
 
 export type Assertions = [
-  Expect<Equal<Fabrication<typeof always>, "hello">>,
+  Expect<Equals<Fabrication<typeof always>, "hello">>,
   Expect<Extends<Fabrication<typeof array>, "x"[]>>,
-  Expect<Equal<Fabrication<typeof tuple>, ["x", number]>>,
-  Expect<Equal<Fabrication<typeof derived>, string>>,
+  Expect<Equals<Fabrication<typeof tuple>, ["x", number]>>,
+  Expect<Equals<Fabrication<typeof derived>, string>>,
   /**
    * `resolve`'s first argument is the positional tuple of `from` values, not a
    * flattened union — the same arity-preserving shape `tuple.Fabricated`
    * already is.
    */
   Expect<
-    Equal<
+    Equals<
       Parameters<(typeof derivedSchema)[typeof Meta]["resolve"]>[0],
       ["hello", string]
     >
   >,
-  Expect<Equal<Fabrication<typeof opaque>, Map<string, number>>>,
-  Expect<Equal<Fabrication<typeof opaqueUsingStream>, number>>,
+  Expect<Equals<Fabrication<typeof opaque>, Map<string, number>>>,
+  Expect<Equals<Fabrication<typeof opaqueUsingStream>, number>>,
   Expect<
-    Equal<
+    Equals<
       Fabrication<typeof recursiveTree>["children"][number]["value"],
       number
     >
@@ -176,31 +167,33 @@ export type Assertions = [
    * An open keyspace stays a plain index signature — no `Partial`, since an
    * index signature never guarantees a key is present anyway.
    */
-  Expect<Equal<Fabrication<typeof stringRecord>, Record<string, 1>>>,
-  Expect<Equal<Fabrication<typeof symbolRecord>, Record<symbol, 1>>>,
+  Expect<Equals<Fabrication<typeof stringRecord>, Record<string, 1>>>,
+  Expect<Equals<Fabrication<typeof symbolRecord>, Record<symbol, 1>>>,
   /**
    * The mixed case must keep _both_ halves. Asserting the negative too, because
    * the failure mode here is a silent collapse to `Record<string, 1>` (what
    * hardcoding `string` in the open branch would have produced).
    */
-  Expect<Equal<Fabrication<typeof mixedKeyRecord>, Record<string | symbol, 1>>>,
   Expect<
-    Equal<Equal<Fabrication<typeof mixedKeyRecord>, Record<string, 1>>, false>
+    Equals<Fabrication<typeof mixedKeyRecord>, Record<string | symbol, 1>>
+  >,
+  Expect<
+    Equals<Equals<Fabrication<typeof mixedKeyRecord>, Record<string, 1>>, false>
   >,
   /**
    * A finite key set becomes `Partial`: the size is drawn and colliding keys
    * collapse, so neither member is guaranteed to appear.
    */
-  Expect<Equal<Fabrication<typeof literalKeyRecord>, { a?: 1; b?: 1 }>>,
-  Expect<Equal<Fabrication<typeof bigint>, bigint>>,
-  Expect<Equal<Fabrication<typeof boolean>, boolean>>,
-  Expect<Equal<Fabrication<typeof choice>, "x" | 1>>,
-  Expect<Equal<Fabrication<typeof date>, Date>>,
-  Expect<Equal<Fabrication<typeof enumFabricator>, "a" | "b" | "c">>,
-  Expect<Equal<Fabrication<typeof mappedEnum>, 1 | 2 | 3>>,
-  Expect<Equal<Fabrication<typeof mappedWeightedEnum>, 1 | 2 | 3>>,
-  Expect<Equal<Fabrication<typeof mappedChoice>, 1 | 2 | 3>>,
-  Expect<Equal<Fabrication<typeof number>, number>>,
+  Expect<Equals<Fabrication<typeof literalKeyRecord>, { a?: 1; b?: 1 }>>,
+  Expect<Equals<Fabrication<typeof bigint>, bigint>>,
+  Expect<Equals<Fabrication<typeof boolean>, boolean>>,
+  Expect<Equals<Fabrication<typeof choice>, "x" | 1>>,
+  Expect<Equals<Fabrication<typeof date>, Date>>,
+  Expect<Equals<Fabrication<typeof enumFabricator>, "a" | "b" | "c">>,
+  Expect<Equals<Fabrication<typeof mappedEnum>, 1 | 2 | 3>>,
+  Expect<Equals<Fabrication<typeof mappedWeightedEnum>, 1 | 2 | 3>>,
+  Expect<Equals<Fabrication<typeof mappedChoice>, 1 | 2 | 3>>,
+  Expect<Equals<Fabrication<typeof number>, number>>,
   /** `Pretty` intersects `& {}`, so compare by mutual assignability. */
   Expect<Extends<Fabrication<typeof object>, { a: 1 }>>,
   Expect<Extends<{ a: 1 }, Fabrication<typeof object>>>,
@@ -219,16 +212,16 @@ export type Assertions = [
   Expect<
     Extends<{ a?: "x" | undefined; b: 1 }, Fabrication<typeof optionalObject>>
   >,
-  Expect<Equal<Fabrication<typeof string>, string>>,
-  Expect<Equal<Fabricated<typeof bareStringLength>, string>>,
-  Expect<Equal<Fabricated<typeof distributedStringLength>, string>>,
-  Expect<Equal<Fabricated<typeof distributedArrayLength>, "x"[]>>,
-  Expect<Equal<Fabrication<typeof symbol>, symbol>>,
-  Expect<Equal<Fabrication<typeof undef>, undefined>>,
-  Expect<Equal<Fabrication<typeof undefinable>, "x" | undefined>>,
-  Expect<Equal<Fabrication<typeof nul>, null>>,
-  Expect<Equal<Fabrication<typeof nullable>, "x" | null>>,
-  Expect<Equal<Fabrication<typeof nullish>, "x" | null | undefined>>,
+  Expect<Equals<Fabrication<typeof string>, string>>,
+  Expect<Equals<Fabricated<typeof bareStringLength>, string>>,
+  Expect<Equals<Fabricated<typeof distributedStringLength>, string>>,
+  Expect<Equals<Fabricated<typeof distributedArrayLength>, "x"[]>>,
+  Expect<Equals<Fabrication<typeof symbol>, symbol>>,
+  Expect<Equals<Fabrication<typeof undef>, undefined>>,
+  Expect<Equals<Fabrication<typeof undefinable>, "x" | undefined>>,
+  Expect<Equals<Fabrication<typeof nul>, null>>,
+  Expect<Equals<Fabrication<typeof nullable>, "x" | null>>,
+  Expect<Equals<Fabrication<typeof nullish>, "x" | null | undefined>>,
   /** A computed key resolves to its source's type, not `unknown`. */
   Expect<Extends<Fabricated<typeof refinedSchema>, { id: 1; refined: Date }>>,
   Expect<Extends<{ id: 1; refined: Date }, Fabricated<typeof refinedSchema>>>,
@@ -269,7 +262,7 @@ const derivedFromBuilt = new Fabricator(
 export type NestedFabricatorAssertions = [
   /** The Fabricator and its `.schema` must resolve identically. */
   Expect<
-    Equal<
+    Equals<
       Fabrication<typeof arrayOfBuilt>,
       Fabrication<typeof arrayOfBuiltSchema>
     >
@@ -286,7 +279,7 @@ export type NestedFabricatorAssertions = [
   Expect<Extends<Element | "y", Fabrication<typeof choiceOfBuilt>>>,
   Expect<Extends<Fabrication<typeof nullableBuilt>, Element | null>>,
   Expect<Extends<Element | null, Fabrication<typeof nullableBuilt>>>,
-  Expect<Equal<Fabrication<typeof derivedFromBuilt>, string>>,
+  Expect<Equals<Fabrication<typeof derivedFromBuilt>, string>>,
   /** Read directly, not only through a composite. */
   Expect<Extends<Fabricated<typeof element>, Element>>,
   Expect<Extends<Element, Fabricated<typeof element>>>,
@@ -295,7 +288,7 @@ export type NestedFabricatorAssertions = [
    * lets `.` export `Fabricated` alone.
    */
   Expect<
-    Equal<Fabricated<typeof arrayOfBuilt>, Fabrication<typeof arrayOfBuilt>>
+    Equals<Fabricated<typeof arrayOfBuilt>, Fabrication<typeof arrayOfBuilt>>
   >,
 ];
 
@@ -307,10 +300,10 @@ export type NestedFabricatorAssertions = [
 /* -------------------------------------------------------------------------- */
 
 export type LocalFabricationAssertions = [
-  Expect<Equal<Primitive.always.Fabrication<typeof always>, "hello">>,
+  Expect<Equals<Primitive.always.Fabrication<typeof always>, "hello">>,
   Expect<Extends<Primitive.array.Fabrication<typeof array>, "x"[]>>,
-  Expect<Equal<Primitive.tuple.Fabrication<typeof tuple>, ["x", number]>>,
-  Expect<Equal<Primitive.derive.Fabrication<typeof derived>, string>>,
+  Expect<Equals<Primitive.tuple.Fabrication<typeof tuple>, ["x", number]>>,
+  Expect<Equals<Primitive.derive.Fabrication<typeof derived>, string>>,
   Expect<Extends<Primitive.object.Fabrication<typeof object>, { a: 1 }>>,
   Expect<Extends<{ a: 1 }, Primitive.object.Fabrication<typeof object>>>,
 ];
@@ -338,11 +331,11 @@ export type FromDoesNotBreakBareFabricatorAssertions = [
 /* -------------------------------------------------------------------------- */
 
 export type BareNamespaceIsNotYetBuilt = Expect<
-  Equal<typeof T.bigint extends NaiveFabricator<any> ? true : false, false>
+  Equals<typeof T.bigint extends NaiveFabricator<any> ? true : false, false>
 >;
 
 export type ConfiguredSchemaIsNotYetBuilt = Expect<
-  Equal<
+  Equals<
     ReturnType<typeof T.bigint.whereby> extends NaiveFabricator<any>
       ? true
       : false,
@@ -458,17 +451,17 @@ const uniqueRecord = new Fabricator(
 );
 
 export type UniqueAssertions = [
-  Expect<Equal<Fabrication<typeof uniqueEnum>, "a" | "b">>,
-  Expect<Equal<Fabrication<typeof uniqueWeighted>, "a" | 3>>,
-  Expect<Equal<Fabrication<typeof uniqueNumber>, number>>,
-  Expect<Equal<Fabrication<typeof uniqueInteger>, number>>,
-  Expect<Equal<Fabrication<typeof uniqueBigint>, bigint>>,
-  Expect<Equal<ByParameter, { email: "e"; age: number }>>,
+  Expect<Equals<Fabrication<typeof uniqueEnum>, "a" | "b">>,
+  Expect<Equals<Fabrication<typeof uniqueWeighted>, "a" | 3>>,
+  Expect<Equals<Fabrication<typeof uniqueNumber>, number>>,
+  Expect<Equals<Fabrication<typeof uniqueInteger>, number>>,
+  Expect<Equals<Fabrication<typeof uniqueBigint>, bigint>>,
+  Expect<Equals<ByParameter, { email: "e"; age: number }>>,
   Expect<
-    Equal<Fabrication<typeof uniqueArray>, Array<{ email: "e"; age: number }>>
+    Equals<Fabrication<typeof uniqueArray>, Array<{ email: "e"; age: number }>>
   >,
   Expect<
-    Equal<Fabrication<typeof uniqueRecord>, Partial<Record<"a" | "b", number>>>
+    Equals<Fabrication<typeof uniqueRecord>, Partial<Record<"a" | "b", number>>>
   >,
 ];
 

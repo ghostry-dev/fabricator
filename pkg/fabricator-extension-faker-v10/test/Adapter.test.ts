@@ -18,7 +18,7 @@ import { expect, test } from "./index.ts";
  *
  * Every conversion here is checked at _runtime_, against an inferred local —
  * never `const schema: TString = toTypeBox(...)`. The type-level side of the
- * same coverage lives in `index.types.test.ts` as `Expect<Equal<...>>`, which
+ * same coverage lives in `index.types.test.ts` as `Expect<Equals<...>>`, which
  * is both more precise (it pins `TUnion<[TLiteral<"female">, ...]>`, not a
  * loose `TUnion<TLiteral[]>`) and dramatically cheaper.
  *
@@ -27,7 +27,7 @@ import { expect, test } from "./index.ts";
  * recursive Schema interfaces — and a recursive TypeBox interface. A single
  * such check exceeds TypeScript 5's 5,000,000-instantiation budget on its own
  * and fails with TS2589, for a plain core schema as readily as a faker one.
- * `Equal<A, B>`'s identity comparison (`(<T>() => T extends A ? 1 : 2) extends
+ * `Equals<A, B>`'s identity comparison (`(<T>() => T extends A ? 1 : 2) extends
  * ...`) sidesteps the structural walk entirely — which is why the adapter's own
  * suite asserts 81 conversions that way without trouble, and why this file must
  * not drift back to annotations. `bun run check` runs TypeScript 7, whose

@@ -6,14 +6,12 @@ import {
   type Fabricated,
 } from "@ghostry/fabricator";
 import { expect, test } from "./index.ts";
+import type { Expect, Extends } from "@ghostry/harness";
 
 /**
- * One-directional equality, paired up where `Pretty` adds an irrelevant `& {}`
- * that strict `Equal` would reject — same as `Fabrication.types.test.ts`, as is
- * `Expect`, declared locally rather than exported from the package.
+ * `Extends` rather than `Equals` throughout, since `Pretty` adds an irrelevant
+ * `& {}` that `Equals` would reject.
  */
-type Extends<A, B> = A extends B ? true : false;
-type Expect<_ extends true> = true;
 
 const { T, Fabricator } = initialize({ types: registry });
 

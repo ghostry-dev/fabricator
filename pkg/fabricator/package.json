@@ -64,7 +64,7 @@
     "provenance": true
   },
   "devDependencies": {
-    "@ghostry/harness": "^0.0.7"
+    "@ghostry/harness": "^0.0.8"
   },
   "scripts": {
     "build:reset": "rm -rf ./dist",

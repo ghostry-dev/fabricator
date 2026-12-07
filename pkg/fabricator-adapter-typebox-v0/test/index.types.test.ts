@@ -28,16 +28,7 @@ import {
 } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import { expect, test } from "./index.ts";
-
-/**
- * Compile-time assertions — see `Fabrication.types.test.ts` for why `Equal`/
- * `Expect` are shaped this way.
- */
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-type Expect<_ extends true> = true;
+import type { Equals, Expect } from "@ghostry/harness";
 
 const { T, Fabricator } = initialize({ types: registry });
 
@@ -190,43 +181,43 @@ const alwaysObject = toTypeBox(new Fabricator(T.always({ a: 1 })));
  * nothing to do with `construct()`, unaffected by this fix.
  */
 export type Assertions = [
-  Expect<Equal<typeof intSeq, TInteger>>,
-  Expect<Equal<typeof bareNumber, TNumber>>,
+  Expect<Equals<typeof intSeq, TInteger>>,
+  Expect<Equals<typeof bareNumber, TNumber>>,
   Expect<
-    Equal<typeof obj, TObject<{ readonly x: TInteger; readonly y: TString }>>
+    Equals<typeof obj, TObject<{ readonly x: TInteger; readonly y: TString }>>
   >,
   Expect<
-    Equal<
+    Equals<
       typeof nested,
       TObject<{ readonly inner: TObject<{ readonly flag: TLiteral<true> }> }>
     >
   >,
   Expect<
-    Equal<typeof withOmittable, TObject<{ readonly x: TOptional<TInteger> }>>
+    Equals<typeof withOmittable, TObject<{ readonly x: TOptional<TInteger> }>>
   >,
   Expect<
-    Equal<typeof withPartial, TObject<{ readonly x: TOptional<TInteger> }>>
+    Equals<typeof withPartial, TObject<{ readonly x: TOptional<TInteger> }>>
   >,
   Expect<
-    Equal<
+    Equals<
       typeof withUndefinable,
       TObject<{ readonly x: TUnion<[TInteger, TUndefined]> }>
     >
   >,
   Expect<
-    Equal<
+    Equals<
       typeof withOptional,
       TObject<{ readonly x: TOptional<TUnion<[TInteger, TUndefined]>> }>
     >
   >,
   Expect<
-    Equal<
+    Equals<
       typeof withNullable,
       TObject<{ readonly x: TUnion<[TInteger, TNull]> }>
     >
   >,
   Expect<
-    Equal<
+    Equals<
       typeof withNullish,
       TObject<{ readonly x: TUnion<[TInteger, TNull, TUndefined]> }>
     >
@@ -241,7 +232,7 @@ export type Assertions = [
    * is what a `choice`'s option Schemas get).
    */
   Expect<
-    Equal<
+    Equals<
       typeof withEnum,
       TObject<{
         readonly x: TUnion<[TLiteral<"a">, TLiteral<"b">, TLiteral<"c">]>;
@@ -255,7 +246,7 @@ export type Assertions = [
    * rather than always wrapping is what makes this exact.
    */
   Expect<
-    Equal<typeof withSingleMemberEnum, TObject<{ readonly x: TLiteral<"a"> }>>
+    Equals<typeof withSingleMemberEnum, TObject<{ readonly x: TLiteral<"a"> }>>
   >,
   /**
    * `choice` preserves arity as a real tuple (`ChoiceOptions` in `ToTypeBox`),
@@ -265,7 +256,7 @@ export type Assertions = [
    * the tests below).
    */
   Expect<
-    Equal<
+    Equals<
       typeof withChoice,
       TObject<{ readonly x: TUnion<[TInteger, TString]> }>
     >
@@ -275,7 +266,7 @@ export type Assertions = [
    * TypeBox's own `Union<T>`/`Type.Union` behavior exactly.
    */
   Expect<
-    Equal<typeof withSingleOptionChoice, TObject<{ readonly x: TInteger }>>
+    Equals<typeof withSingleOptionChoice, TObject<{ readonly x: TInteger }>>
   >,
   /**
    * `tuple` preserves arity as a real tuple (`TupleItems` in `ToTypeBox`, the
@@ -284,7 +275,7 @@ export type Assertions = [
    * `Type.Tuple` actually returns at runtime (exercised below).
    */
   Expect<
-    Equal<
+    Equals<
       typeof withTuple,
       TObject<{ readonly x: TTuple<[TInteger, TString]> }>
     >
@@ -293,8 +284,8 @@ export type Assertions = [
    * A derive maps to `to`'s TypeBox shape, not a union of `from` — adapters
    * reflect the result, the same standing as `object.compute`'s `source`.
    */
-  Expect<Equal<typeof withDerive, TString>>,
-  Expect<Equal<typeof builtDerived, TInteger>>,
+  Expect<Equals<typeof withDerive, TString>>,
+  Expect<Equals<typeof builtDerived, TInteger>>,
   /**
    * An opaque value is whatever its producer returns, so there is nothing to
    * constrain — `TUnknown` is the honest mapping rather than a lossy guess.
@@ -302,13 +293,13 @@ export type Assertions = [
    * `unknown` while `Fabrication<...>` of the same schema is the producer's
    * precise return type (asserted in `Fabrication.types.test.ts`).
    */
-  Expect<Equal<typeof withOpaque, TUnknown>>,
+  Expect<Equals<typeof withOpaque, TUnknown>>,
   /**
    * Bare-vs-concrete: `opaque.Core`'s default parameter is already `unknown`,
    * so the bare form maps to `TUnknown` too — unlike `always`, whose bare form
    * needed a guard to avoid degrading into `TObject<{}>`.
    */
-  Expect<Equal<ToTypeBox<Primitive.opaque.Core>, TUnknown>>,
+  Expect<Equals<ToTypeBox<Primitive.opaque.Core>, TUnknown>>,
   /**
    * `record` defers to TypeBox's own `TRecordOrObject`, so it inherits that
    * helper's split: an open string key stays a `TRecord` (emitting
@@ -317,9 +308,9 @@ export type Assertions = [
    * the same schema is `Partial`: a record's size is drawn and colliding keys
    * collapse, so it may cover only a subset.
    */
-  Expect<Equal<typeof withRecord, TRecord<TString, TInteger>>>,
+  Expect<Equals<typeof withRecord, TRecord<TString, TInteger>>>,
   Expect<
-    Equal<
+    Equals<
       typeof withLiteralKeyRecord,
       TObject<{ a: TOptional<TInteger>; b: TOptional<TInteger> }>
     >
@@ -329,7 +320,7 @@ export type Assertions = [
    * resolves to `TNever` rather than a loose `TSchema` — agreeing with the
    * runtime `convert()`, which throws instead of emitting a silent `TNever`.
    */
-  Expect<Equal<ToTypeBox<Primitive.record.Core>, TNever>>,
+  Expect<Equals<ToTypeBox<Primitive.record.Core>, TNever>>,
   /**
    * `Type.Recursive((This) => body)` already builds a `$ref`-based schema whose
    * validation naturally recurses however deep an actual value goes, so
@@ -339,7 +330,7 @@ export type Assertions = [
    * at the value level.
    */
   Expect<
-    Equal<
+    Equals<
       typeof withRecursive,
       TObject<{
         readonly x: TRecursive<
@@ -359,11 +350,11 @@ export type Assertions = [
    * matched. `self.Core` needs no such guard: it isn't parameterized by a value
    * type at all, so it resolves to `TThis` unconditionally.
    */
-  Expect<Equal<ToTypeBox<Primitive.recursive.Core>, TRecursive<TSchema>>>,
-  Expect<Equal<ToTypeBox<Primitive.recursive.self.Core>, TThis>>,
-  Expect<Equal<typeof builtAlways, TLiteral<"x">>>,
+  Expect<Equals<ToTypeBox<Primitive.recursive.Core>, TRecursive<TSchema>>>,
+  Expect<Equals<ToTypeBox<Primitive.recursive.self.Core>, TThis>>,
+  Expect<Equals<typeof builtAlways, TLiteral<"x">>>,
   Expect<
-    Equal<
+    Equals<
       typeof builtComputed,
       TObject<{ readonly id: TLiteral<1>; readonly label: TString }>
     >
@@ -377,9 +368,9 @@ export type Assertions = [
    * `test/Always.test.ts`). That divergence is the point of the note in
    * `AGENTS.md`.
    */
-  Expect<Equal<typeof alwaysNull, TNull>>,
-  Expect<Equal<typeof alwaysBigInt, TBigInt>>,
-  Expect<Equal<typeof alwaysDate, TDate>>,
+  Expect<Equals<typeof alwaysNull, TNull>>,
+  Expect<Equals<typeof alwaysBigInt, TBigInt>>,
+  Expect<Equals<typeof alwaysDate, TDate>>,
   /**
    * An object's _values_ are wrapped in `TReadonly` while the key modifier
    * itself is stripped (`TFromProperties` maps with `-readonly`) — so the key
@@ -387,7 +378,7 @@ export type Assertions = [
    * with what `T.always(...)`'s `const` type parameter infers for an object
    * literal. `toConst` mirrors this exactly at runtime.
    */
-  Expect<Equal<typeof alwaysObject, TObject<{ a: TReadonly<TLiteral<1>> }>>>,
+  Expect<Equals<typeof alwaysObject, TObject<{ a: TReadonly<TLiteral<1>> }>>>,
 
   /**
    * Bare-vs-concrete, the assertion `ToConst`'s `unknown extends $Value` guard
@@ -399,8 +390,8 @@ export type Assertions = [
    * bare-vs-concrete comparison is actually written down), so it gets the same
    * guard.
    */
-  Expect<Equal<ToTypeBox<Primitive.always.Core>, TSchema>>,
-  Expect<Equal<ToTypeBox<Primitive.always.Core<"x">>, TLiteral<"x">>>,
+  Expect<Equals<ToTypeBox<Primitive.always.Core>, TSchema>>,
+  Expect<Equals<ToTypeBox<Primitive.always.Core<"x">>, TLiteral<"x">>>,
 
   /**
    * The same bare-vs-concrete pair for `enum`, which `EnumOptions` makes
@@ -413,9 +404,9 @@ export type Assertions = [
    * and resolves to `TUnion<TSchema[]>` — the same "some union of an unknown
    * number of schemas" shape a bare `choice` gives.
    */
-  Expect<Equal<ToTypeBox<Primitive.enum.Core>, TUnion<TSchema[]>>>,
+  Expect<Equals<ToTypeBox<Primitive.enum.Core>, TUnion<TSchema[]>>>,
   Expect<
-    Equal<
+    Equals<
       ToTypeBox<
         Primitive.enum.Core<
           readonly [readonly [number, "a"], readonly [number, "b"]]

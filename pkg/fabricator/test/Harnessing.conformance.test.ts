@@ -31,6 +31,8 @@ import {
 } from "@ghostry/fabricator/harnessing";
 import type {
   AnyIntegration,
+  Equals,
+  Expect,
   Frame as HarnessFrame,
   FrameArgs as HarnessFrameArgs,
   Identity as HarnessIdentity,
@@ -38,12 +40,6 @@ import type {
   ProviderArgs as HarnessProviderArgs,
   Wrapper as HarnessWrapper,
 } from "@ghostry/harness";
-
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-type Expect<_ extends true> = true;
 
 const instance = initialize({
   salt: "conformance-types",
@@ -77,26 +73,26 @@ export type Assertions = [
    * would silently break: `saltFor` derives the per-test salt from it, so a
    * field that stops arriving degrades reproducibility rather than failing.
    */
-  Expect<Equal<Identity, HarnessIdentity>>,
+  Expect<Equals<Identity, HarnessIdentity>>,
 
   /** What harness hands the frame, and what it hands each provider. */
-  Expect<Equal<FrameArgs, HarnessFrameArgs>>,
-  Expect<Equal<ProviderArgs<Scoped>, HarnessProviderArgs<Scoped>>>,
+  Expect<Equals<FrameArgs, HarnessFrameArgs>>,
+  Expect<Equals<ProviderArgs<Scoped>, HarnessProviderArgs<Scoped>>>,
 
   /**
    * The wrapper is the channel the scoped instance travels down, from `wrap` to
    * the provider. A change to its arity or its return would sever that.
    */
-  Expect<Equal<Wrapper<Scoped>, HarnessWrapper<Scoped>>>,
+  Expect<Equals<Wrapper<Scoped>, HarnessWrapper<Scoped>>>,
 
   /**
-   * Not `Equal`: this package declares only the synchronous generator, and
+   * Not `Equals`: this package declares only the synchronous generator, and
    * harness accepts an `AsyncGenerator` too. The narrower must satisfy the
    * wider, which is exactly the direction asserted — and the direction that
    * keeps this integration from promoting every test in a suite to a promise.
    */
   Expect<Frame<Scoped> extends HarnessFrame<Scoped> ? true : false>,
   Expect<
-    Equal<HarnessFrame<Scoped> extends Frame<Scoped> ? true : false, false>
+    Equals<HarnessFrame<Scoped> extends Frame<Scoped> ? true : false, false>
   >,
 ];

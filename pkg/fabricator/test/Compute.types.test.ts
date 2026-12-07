@@ -1,5 +1,6 @@
 import { initialize } from "@ghostry/fabricator";
 import { Meta } from "@ghostry/fabricator/internal";
+import type { Equals, Expect } from "@ghostry/harness";
 
 const { T, Fabricator } = initialize();
 
@@ -88,12 +89,6 @@ Unset.extend(() => ({ name: T.omittable(T.undefinable(T.always("ada"))) }));
 /*  `.rebase()`: typed against what the schema's compute fields read.          */
 /* -------------------------------------------------------------------------- */
 
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-type Expect<_ extends true> = true;
-
 const Staged = T.object({
   name: T.enum.uniform(["ada", "grace"]),
   note: T.string.whereby({ length: { max: 8 } }),
@@ -117,7 +112,7 @@ const rebasedName = new Fabricator(
   Staged.rebase({ name: T.always("ada") }),
 ).fabricate();
 /** A compute field reading its own key keeps its type: its input changed. */
-const keepsCompute: Expect<Equal<typeof rebasedName.name, string>> = true;
+const keepsCompute: Expect<Equals<typeof rebasedName.name, string>> = true;
 void keepsCompute;
 
 /** Wrapped, since a rejected rebase also throws when run. */
@@ -136,14 +131,14 @@ void (() => {
 const rebasedNote = new Fabricator(
   Staged.rebase({ note: T.number.integer }),
 ).fabricate();
-const takesRebase: Expect<Equal<typeof rebasedNote.note, number>> = true;
+const takesRebase: Expect<Equals<typeof rebasedNote.note, number>> = true;
 void takesRebase;
 
 /** Any other compute field is either. */
 const rebasedTag = new Fabricator(
   Staged.rebase({ tag: T.always("z") }),
 ).fabricate();
-const either: Expect<Equal<typeof rebasedTag.tag, "x" | "y" | "z">> = true;
+const either: Expect<Equals<typeof rebasedTag.tag, "x" | "y" | "z">> = true;
 void either;
 
 /** A hidden key a kept compute field reads can be rebased, checked by it. */
@@ -151,7 +146,8 @@ const Picked = T.pick(Staged, ["greeting"]);
 const rebasedHidden = new Fabricator(
   Picked.rebase({ name: T.always("ada") }),
 ).fabricate();
-const staysHidden: Expect<Equal<keyof typeof rebasedHidden, "greeting">> = true;
+const staysHidden: Expect<Equals<keyof typeof rebasedHidden, "greeting">> =
+  true;
 void staysHidden;
 void (() => {
   // @ts-expect-error `greeting` reads `name` as `"ada" | "grace"`.

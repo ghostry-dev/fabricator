@@ -1,7 +1,5 @@
 import { initialize, registry, type SatisfiedBy } from "@ghostry/fabricator";
-
-/** Same `Expect` as `Satisfies.types.test.ts`, declared locally. */
-type Expect<_ extends true> = true;
+import type { Expect } from "@ghostry/harness";
 
 const { T } = initialize({ types: registry });
 

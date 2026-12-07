@@ -9,16 +9,7 @@ import {
   type ProviderArgs,
   type Wrapper,
 } from "@ghostry/fabricator/harnessing";
-
-/**
- * Compile-time assertions — see `Fabrication.types.test.ts` for why `Equal`/
- * `Expect` are shaped this way.
- */
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-type Expect<_ extends true> = true;
+import type { Equals, Expect } from "@ghostry/harness";
 
 const instance = initialize({
   salt: "testing-types",
@@ -34,22 +25,22 @@ export type Assertions = [
    * `integration(instance)` is an `Integration` whose context is the instance
    * itself, under the `fabricator` key — and that key alone.
    */
-  Expect<Equal<typeof wired, Integration<TestContext, typeof instance>>>,
-  Expect<Equal<keyof (typeof wired)["provides"], "fabricator">>,
-  Expect<Equal<ReturnType<Provided>, typeof instance>>,
+  Expect<Equals<typeof wired, Integration<TestContext, typeof instance>>>,
+  Expect<Equals<keyof (typeof wired)["provides"], "fabricator">>,
+  Expect<Equals<ReturnType<Provided>, typeof instance>>,
   /**
    * The provider takes one object, and the established value in it is the
    * scoped instance — which is what removes the mutable slot the provider used
    * to read. If those drift apart, the provider is reading something its own
    * wrapper did not establish.
    */
-  Expect<Equal<Parameters<Provided>[0], ProviderArgs<typeof instance>>>,
-  Expect<Equal<Parameters<Provided>[0]["identity"], Identity>>,
-  Expect<Equal<Parameters<Provided>[0]["established"], typeof instance>>,
+  Expect<Equals<Parameters<Provided>[0], ProviderArgs<typeof instance>>>,
+  Expect<Equals<Parameters<Provided>[0]["identity"], Identity>>,
+  Expect<Equals<Parameters<Provided>[0]["established"], typeof instance>>,
   /** A provider's object is the frame's, plus what the wrapper established. */
-  Expect<Equal<FrameArgs, { readonly identity: Identity }>>,
+  Expect<Equals<FrameArgs, { readonly identity: Identity }>>,
   Expect<
-    Equal<
+    Equals<
       ProviderArgs<string>,
       { readonly identity: Identity } & { readonly established: string }
     >
@@ -68,7 +59,7 @@ export type Assertions = [
    * integration claims to be is a deliberate edit here.
    */
   Expect<
-    Equal<
+    Equals<
       Integration<{ readonly value: number }, string>,
       {
         readonly name: string;
@@ -86,11 +77,11 @@ export type Assertions = [
    * every test in the suite to a promise.
    */
   Expect<
-    Equal<Frame<string>, Generator<Wrapper<string> | void, void, unknown>>
+    Equals<Frame<string>, Generator<Wrapper<string> | void, void, unknown>>
   >,
   /** The wrapper hands the body what it established, and returns it unchanged. */
   Expect<
-    Equal<
+    Equals<
       ReturnType<Wrapper<string>>,
       ReturnType<Parameters<Wrapper<string>>[0]>
     >
@@ -101,7 +92,7 @@ export type Assertions = [
    * written against this copy.
    */
   Expect<
-    Equal<
+    Equals<
       Identity,
       {
         readonly kind: "test" | "suite";

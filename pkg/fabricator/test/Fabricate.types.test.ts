@@ -1,5 +1,6 @@
 import { initialize } from "@ghostry/fabricator";
 import { expect, test } from "./index.ts";
+import type { Equals, Expect } from "@ghostry/harness";
 
 /**
  * Compile-time assertions that `fabricate(schema)` is typed exactly as `new
@@ -8,11 +9,6 @@ import { expect, test } from "./index.ts";
  * `exactOptionalPropertyTypes` settings, see `tsconfig.inexact.json`), a
  * derive, and a recursive tree.
  */
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-type Expect<T extends true> = T;
 
 const { T, Fabricator, fabricate } = initialize({ salt: "fabricate-types" });
 
@@ -43,13 +39,13 @@ type Built<$Schema> = $Schema extends { fabricate: () => infer $T }
   : never;
 
 export type Assertions = [
-  Expect<Equal<typeof obj, Built<typeof builtObj>>>,
-  Expect<Equal<typeof undefinable, Built<typeof builtUndefinable>>>,
-  Expect<Equal<typeof undefinable, number | undefined>>,
-  Expect<Equal<typeof undefinedValue, undefined>>,
-  Expect<Equal<typeof derived, Built<typeof builtDerived>>>,
-  Expect<Equal<typeof derived, number>>,
-  Expect<Equal<typeof tree, Built<typeof builtTree>>>,
+  Expect<Equals<typeof obj, Built<typeof builtObj>>>,
+  Expect<Equals<typeof undefinable, Built<typeof builtUndefinable>>>,
+  Expect<Equals<typeof undefinable, number | undefined>>,
+  Expect<Equals<typeof undefinedValue, undefined>>,
+  Expect<Equals<typeof derived, Built<typeof builtDerived>>>,
+  Expect<Equals<typeof derived, number>>,
+  Expect<Equals<typeof tree, Built<typeof builtTree>>>,
 ];
 
 const builtObj = new Fabricator(Obj);

@@ -23,17 +23,7 @@ import type {
   TUnknown,
 } from "@sinclair/typebox";
 import { test } from "./index.ts";
-
-/**
- * Compile-time assertions — see `pkg/fabricator/test/Fabrication.types.test.ts`
- * for why `Equal`/`Expect` are shaped this way.
- */
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-
-type Expect<_ extends true> = true;
+import type { Equals, Expect } from "@ghostry/harness";
 
 const { T, Fabricator } = initialize({
   types: registry.extend(fakerExtension({ locale: en })),
@@ -69,27 +59,27 @@ const built = new Fabricator(
 type Built = Fabricated<typeof built>;
 
 export type Assertions = [
-  Expect<Equal<Built["name"], string>>,
-  Expect<Equal<Built["email"], string>>,
-  Expect<Equal<Built["joined"], Date>>,
-  Expect<Equal<Built["age"], number>>,
-  Expect<Equal<Built["active"], boolean>>,
-  Expect<Equal<Built["id"], string>>,
-  Expect<Equal<Built["used"], string>>,
+  Expect<Equals<Built["name"], string>>,
+  Expect<Equals<Built["email"], string>>,
+  Expect<Equals<Built["joined"], Date>>,
+  Expect<Equals<Built["age"], number>>,
+  Expect<Equals<Built["active"], boolean>>,
+  Expect<Equals<Built["id"], string>>,
+  Expect<Equals<Built["used"], string>>,
   /**
    * `use.opaque`'s `$T` is inferred from `produce`'s own return type, so a
    * narrower callback (`arrayElement([1, 2, 3])`, a literal `1 | 2 | 3`) keeps
    * its exact literal union rather than widening to `number` — the same
    * inference `T.opaque` itself gives, per `AGENTS.md`.
    */
-  Expect<Equal<Built["usedOpaque"], 1 | 2 | 3>>,
+  Expect<Equals<Built["usedOpaque"], 1 | 2 | 3>>,
 
   /**
    * Each builder forwards its faker method's own options, so a caller keeps
    * faker's argument surface rather than a re-declared approximation of it.
    */
   Expect<
-    Equal<
+    Equals<
       Parameters<typeof T.faker.number.int>[0],
       Parameters<
         (typeof import("@faker-js/faker"))["faker"]["number"]["int"]
@@ -136,7 +126,7 @@ type Mutable<$T> = $T extends object
  * `MethodName<$M>`, an intersection of two independently-indexed `keyof`s,
  * which isn't enough for the compiler to prove the access is callable.
  */
-type Honest<$M extends ModuleName, $K extends MethodName<$M>> = Equal<
+type Honest<$M extends ModuleName, $K extends MethodName<$M>> = Equals<
   FakerModules[$M][$K] extends (...args: never[]) => unknown
     ? Mutable<Fabricated<ReturnType<FakerModules[$M][$K]>>>
     : never,
@@ -251,7 +241,7 @@ type NotAModule =
   | "seed";
 
 export type _ModulesExhaustive = Expect<
-  Equal<keyof FakerModules, Exclude<keyof Faker, NotAModule>>
+  Equals<keyof FakerModules, Exclude<keyof Faker, NotAModule>>
 >;
 
 /**
@@ -265,11 +255,11 @@ export type _ModulesExhaustive = Expect<
  * split occupies the same key faker declares, just with a `{ text, channels }`
  * object rather than a function behind it.
  *
- * `Equal` rather than a one-directional `extends`, so an upstream _removal_
+ * `Equals` rather than a one-directional `extends`, so an upstream _removal_
  * fails just as loudly as an addition — a builder left behind after faker drops
  * a method would otherwise call a function that no longer exists.
  */
-type MethodsExhaustive<$M extends ModuleName> = Equal<
+type MethodsExhaustive<$M extends ModuleName> = Equals<
   keyof FakerModules[$M],
   keyof Faker[$M]
 >;
@@ -320,7 +310,7 @@ export type _UseIsNotAModuleName = Expect<
  * intersection, and nothing extra smuggled in alongside `use`.
  */
 export type _ExtensionCoversEveryModule = Expect<
-  Equal<Exclude<keyof FakerTypes, "use">, ModuleName>
+  Equals<Exclude<keyof FakerTypes, "use">, ModuleName>
 >;
 
 /**
@@ -329,12 +319,12 @@ export type _ExtensionCoversEveryModule = Expect<
  * something assignable to it, and not to a loose `TSchema`. This is the
  * "adapter-compatible" promise stated as a type.
  *
- * Asserted with `Equal<...>` against an _inferred_ local, never by annotating
+ * Asserted with `Equals<...>` against an _inferred_ local, never by annotating
  * the local (`const s: TString = toTypeBox(...)`). The annotation form forces a
  * structural assignability walk between `ToTypeBox<...>` and a recursive
  * TypeBox interface, and one such check exceeds TypeScript 5's
  * 5,000,000-instantiation budget by itself — see `Adapter.test.ts`'s header.
- * `Equal`'s identity comparison avoids that walk, and pins the type more
+ * `Equals`'s identity comparison avoids that walk, and pins the type more
  * precisely besides.
  */
 const asString = toTypeBox(T.faker.person.fullName());
@@ -354,44 +344,44 @@ const asUseString = toTypeBox(T.faker.use.string((f) => f.string.uuid()));
 const asUseOpaque = toTypeBox(T.faker.use.opaque(() => new Map()));
 
 export type TypeBoxAssertions = [
-  Expect<Equal<typeof asString, TString>>,
-  Expect<Equal<typeof asDate, TDate>>,
-  Expect<Equal<typeof asNumber, TNumber>>,
-  Expect<Equal<typeof asBoolean, TBoolean>>,
-  Expect<Equal<typeof asBigint, TBigInt>>,
+  Expect<Equals<typeof asString, TString>>,
+  Expect<Equals<typeof asDate, TDate>>,
+  Expect<Equals<typeof asNumber, TNumber>>,
+  Expect<Equals<typeof asBoolean, TBoolean>>,
+  Expect<Equals<typeof asBigint, TBigInt>>,
 
   /** An enum keeps its exact member set, in declaration order. */
   Expect<
-    Equal<
+    Equals<
       typeof asEnum,
       TUnion<[TLiteral<"female">, TLiteral<"generic">, TLiteral<"male">]>
     >
   >,
 
-  Expect<Equal<typeof asTuple, TTuple<[TNumber, TNumber]>>>,
-  Expect<Equal<typeof asDateArray, TArray<TDate>>>,
+  Expect<Equals<typeof asTuple, TTuple<[TNumber, TNumber]>>>,
+  Expect<Equals<typeof asDateArray, TArray<TDate>>>,
 
   /** A record shape keeps its exact properties, not a bare `TObject`. */
   Expect<
-    Equal<
+    Equals<
       typeof asObject,
       TObject<{ readonly name: TString; readonly iataCode: TString }>
     >
   >,
 
   /** The `color` split: one node, two precisely-different conversions. */
-  Expect<Equal<typeof asColourText, TString>>,
-  Expect<Equal<typeof asColourChannels, TArray<TNumber>>>,
+  Expect<Equals<typeof asColourText, TString>>,
+  Expect<Equals<typeof asColourChannels, TArray<TNumber>>>,
 
   /** `use`'s kind-tagged forms convert as their tag says. */
-  Expect<Equal<typeof asUseString, TString>>,
+  Expect<Equals<typeof asUseString, TString>>,
 
   /**
    * `use.opaque` is the one builder that converts to `Unknown` — honest, since
    * it is the only place the caller has told us nothing about the shape.
    * `Adapter.test.ts`'s sweep carves it out for the same reason.
    */
-  Expect<Equal<typeof asUseOpaque, TUnknown>>,
+  Expect<Equals<typeof asUseOpaque, TUnknown>>,
 ];
 
 test("compile-time only", () => {});

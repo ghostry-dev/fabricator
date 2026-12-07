@@ -20,9 +20,7 @@ import type {
   Suggestion,
 } from "@ghostry/fabricator-census";
 import { census, suggest } from "@ghostry/fabricator-census";
-
-type Extends<A, B> = [A] extends [B] ? true : false;
-type Expect<_ extends true> = true;
+import type { Expect, Extends } from "@ghostry/harness";
 
 export type Assertions = [
   Expect<Extends<FittedDistribution, Distribution>>,

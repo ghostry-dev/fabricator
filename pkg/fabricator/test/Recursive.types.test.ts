@@ -1,14 +1,5 @@
 import { initialize, registry } from "@ghostry/fabricator";
-
-/**
- * Compile-time assertions — see `Fabrication.types.test.ts` for why `Equal`/
- * `Expect` are shaped this way.
- */
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-type Expect<_ extends true> = true;
+import type { Equals, Expect } from "@ghostry/harness";
 
 const { T, Fabricator } = initialize({ types: registry });
 
@@ -37,15 +28,15 @@ type Tree = ReturnType<(typeof tree)["fabricate"]>;
 const fabricated = tree.fabricate();
 
 export type Assertions = [
-  Expect<Equal<Equal<Tree, unknown>, false>>,
-  Expect<Equal<Equal<Tree, any>, false>>,
-  Expect<Equal<Tree["value"], number>>,
-  Expect<Equal<Tree["label"], string>>,
-  Expect<Equal<Tree["children"][number]["value"], number>>,
-  Expect<Equal<Tree["children"][number]["children"][number]["label"], string>>,
+  Expect<Equals<Equals<Tree, unknown>, false>>,
+  Expect<Equals<Equals<Tree, any>, false>>,
+  Expect<Equals<Tree["value"], number>>,
+  Expect<Equals<Tree["label"], string>>,
+  Expect<Equals<Tree["children"][number]["value"], number>>,
+  Expect<Equals<Tree["children"][number]["children"][number]["label"], string>>,
   /** Four levels down, still precise — no collapse to `unknown` partway. */
   Expect<
-    Equal<
+    Equals<
       Tree["children"][number]["children"][number]["children"][number]["value"],
       number
     >
@@ -74,7 +65,7 @@ const json = new Fabricator(
 
 type Json = ReturnType<(typeof json)["fabricate"]>;
 
-export type JsonAssertions = [Expect<Equal<Json, string | number | Json[]>>];
+export type JsonAssertions = [Expect<Equals<Json, string | number | Json[]>>];
 
 /* -------------------------------------------------------------------------- */
 /*  Negative controls: wrong shapes must still be rejected, precisely because  */

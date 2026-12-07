@@ -11,16 +11,7 @@ import type {
   Produced,
   Produces,
 } from "@ghostry/fabricator/internal";
-
-/**
- * Compile-time assertions — see `Fabrication.types.test.ts` for why `Equal`/
- * `Expect` are shaped this way.
- */
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-type Expect<_ extends true> = true;
+import type { Equals, Expect } from "@ghostry/harness";
 
 const { T } = initialize({ types: registry });
 
@@ -48,12 +39,12 @@ const optional = T.optional(text);
 const omittable = T.omittable(text);
 
 export type WrapperAssertions = [
-  Expect<Equal<Fabricated<typeof nothing>, undefined>>,
-  Expect<Equal<Fabricated<typeof undefinable>, string | undefined>>,
-  Expect<Equal<Fabricated<typeof nullable>, string | null>>,
-  Expect<Equal<Fabricated<typeof nullish>, string | null | undefined>>,
-  Expect<Equal<Fabricated<typeof optional>, string | undefined>>,
-  Expect<Equal<Fabricated<typeof omittable>, string>>,
+  Expect<Equals<Fabricated<typeof nothing>, undefined>>,
+  Expect<Equals<Fabricated<typeof undefinable>, string | undefined>>,
+  Expect<Equals<Fabricated<typeof nullable>, string | null>>,
+  Expect<Equals<Fabricated<typeof nullish>, string | null | undefined>>,
+  Expect<Equals<Fabricated<typeof optional>, string | undefined>>,
+  Expect<Equals<Fabricated<typeof omittable>, string>>,
 ];
 
 /**
@@ -64,7 +55,7 @@ const partialRow = T.partial(T.object({ nothing, undefinable, text }));
 
 export type PartialAssertions = [
   Expect<
-    Equal<
+    Equals<
       Fabricated<typeof partialRow>,
       { nothing?: undefined; undefinable?: string | undefined; text?: string }
     >
@@ -89,12 +80,12 @@ const computed = T.object({ flag: T.boolean }).refine(({ compute }) => ({
 }));
 
 export type OwnUndefinedAssertions = [
-  Expect<Equal<Fabricated<typeof alwaysUndefined>, undefined>>,
-  Expect<Equal<Fabricated<typeof enumerated>, "a" | undefined>>,
-  Expect<Equal<Fabricated<typeof chosen>, string | undefined>>,
-  Expect<Equal<Fabricated<typeof opaque>, Map<string, number> | undefined>>,
-  Expect<Equal<Fabricated<typeof derived>, string | undefined>>,
-  Expect<Equal<Fabricated<typeof computed>["label"], string | undefined>>,
+  Expect<Equals<Fabricated<typeof alwaysUndefined>, undefined>>,
+  Expect<Equals<Fabricated<typeof enumerated>, "a" | undefined>>,
+  Expect<Equals<Fabricated<typeof chosen>, string | undefined>>,
+  Expect<Equals<Fabricated<typeof opaque>, Map<string, number> | undefined>>,
+  Expect<Equals<Fabricated<typeof derived>, string | undefined>>,
+  Expect<Equals<Fabricated<typeof computed>["label"], string | undefined>>,
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -135,10 +126,10 @@ const deep = T.array(
 export type NestedAssertions = [
   /**
    * A required key whose value may be `undefined` stays a required key —
-   * `Equal` tells `{ k: V | undefined }` from `{ k?: V }` under either flag.
+   * `Equals` tells `{ k: V | undefined }` from `{ k?: V }` under either flag.
    */
   Expect<
-    Equal<
+    Equals<
       Fabricated<typeof inObject>,
       {
         nothing: undefined;
@@ -151,42 +142,46 @@ export type NestedAssertions = [
     >
   >,
 
-  Expect<Equal<Fabricated<typeof inArray.nothing>, undefined[]>>,
-  Expect<Equal<Fabricated<typeof inArray.undefinable>, (string | undefined)[]>>,
-  Expect<Equal<Fabricated<typeof inArray.nullable>, (string | null)[]>>,
+  Expect<Equals<Fabricated<typeof inArray.nothing>, undefined[]>>,
   Expect<
-    Equal<Fabricated<typeof inArray.nullish>, (string | null | undefined)[]>
+    Equals<Fabricated<typeof inArray.undefinable>, (string | undefined)[]>
+  >,
+  Expect<Equals<Fabricated<typeof inArray.nullable>, (string | null)[]>>,
+  Expect<
+    Equals<Fabricated<typeof inArray.nullish>, (string | null | undefined)[]>
   >,
 
   Expect<
-    Equal<
+    Equals<
       Fabricated<typeof inTuple>,
       [undefined, string | undefined, string | null, string | null | undefined]
     >
   >,
 
-  Expect<Equal<Fabricated<typeof inRecord.nothing>, Record<string, undefined>>>,
   Expect<
-    Equal<
+    Equals<Fabricated<typeof inRecord.nothing>, Record<string, undefined>>
+  >,
+  Expect<
+    Equals<
       Fabricated<typeof inRecord.undefinable>,
       Record<string, string | undefined>
     >
   >,
   Expect<
-    Equal<Fabricated<typeof inRecord.nullable>, Record<string, string | null>>
+    Equals<Fabricated<typeof inRecord.nullable>, Record<string, string | null>>
   >,
   Expect<
-    Equal<
+    Equals<
       Fabricated<typeof inRecord.nullish>,
       Record<string, string | null | undefined>
     >
   >,
 
-  Expect<Equal<Fabricated<typeof maybeRow>, { id: string } | undefined>>,
-  Expect<Equal<Fabricated<typeof rowWithNullable>, { user: string | null }>>,
-  Expect<Equal<Fabricated<typeof stacked>, string | null | undefined>>,
+  Expect<Equals<Fabricated<typeof maybeRow>, { id: string } | undefined>>,
+  Expect<Equals<Fabricated<typeof rowWithNullable>, { user: string | null }>>,
+  Expect<Equals<Fabricated<typeof stacked>, string | null | undefined>>,
   Expect<
-    Equal<
+    Equals<
       Fabricated<typeof deep>,
       {
         pair: [{ id: string } | undefined, { id: string } | null | undefined];
@@ -214,17 +209,17 @@ const tree = T.recursive((self) =>
 type Tree = Fabricated<typeof tree>;
 
 export type RecursiveAssertions = [
-  Expect<Equal<Equal<Tree, unknown>, false>>,
-  Expect<Equal<Equal<Tree, any>, false>>,
-  Expect<Equal<Tree["value"], number | undefined>>,
-  Expect<Equal<Tree["parent"], Tree | undefined>>,
-  Expect<Equal<Tree["next"], Tree | null | undefined>>,
-  Expect<Equal<Tree["previous"], Tree | null>>,
-  Expect<Equal<Tree["children"], Tree[]>>,
-  Expect<Equal<Tree["slots"], [Tree | undefined, undefined]>>,
+  Expect<Equals<Equals<Tree, unknown>, false>>,
+  Expect<Equals<Equals<Tree, any>, false>>,
+  Expect<Equals<Tree["value"], number | undefined>>,
+  Expect<Equals<Tree["parent"], Tree | undefined>>,
+  Expect<Equals<Tree["next"], Tree | null | undefined>>,
+  Expect<Equals<Tree["previous"], Tree | null>>,
+  Expect<Equals<Tree["children"], Tree[]>>,
+  Expect<Equals<Tree["slots"], [Tree | undefined, undefined]>>,
   /** Still exact a few hops down, not just at the first. */
   Expect<
-    Equal<
+    Equals<
       NonNullable<Tree["children"][number]["parent"]>["next"],
       Tree | null | undefined
     >
@@ -294,14 +289,14 @@ const inferredNothing = produced(nothing);
 const inferredNullish = produced(nullish);
 
 export type InferenceAssertions = [
-  Expect<Equal<Inferred<typeof maybeRow>, { id: string } | undefined>>,
-  Expect<Equal<Inferred<typeof nothing>, undefined>>,
-  Expect<Equal<Inferred<typeof nullish>, string | null | undefined>>,
-  Expect<Equal<Inferred<typeof tree>, Tree>>,
+  Expect<Equals<Inferred<typeof maybeRow>, { id: string } | undefined>>,
+  Expect<Equals<Inferred<typeof nothing>, undefined>>,
+  Expect<Equals<Inferred<typeof nullish>, string | null | undefined>>,
+  Expect<Equals<Inferred<typeof tree>, Tree>>,
 
-  Expect<Equal<typeof inferredRow, { id: string } | undefined>>,
-  Expect<Equal<typeof inferredNothing, undefined>>,
-  Expect<Equal<typeof inferredNullish, string | null | undefined>>,
+  Expect<Equals<typeof inferredRow, { id: string } | undefined>>,
+  Expect<Equals<typeof inferredNothing, undefined>>,
+  Expect<Equals<typeof inferredNullish, string | null | undefined>>,
 ];
 
 /**

@@ -16,16 +16,7 @@ import {
   typebox,
   type ToTypeBox,
 } from "@ghostry/fabricator-adapter-typebox-v0";
-
-/**
- * Compile-time assertions — see `Fabrication.types.test.ts` for why `Equal`/
- * `Expect` are shaped this way.
- */
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-type Expect<_ extends true> = true;
+import type { Equals, Expect } from "@ghostry/harness";
 
 const { T, Fabricator } = initialize({ types: registry });
 
@@ -206,59 +197,59 @@ export type Assertions = [
    * unrelated.
    */
   Expect<
-    Equal<
+    Equals<
       AdaptingOf<typeof email>["meta"] extends { whereby: unknown }
         ? true
         : false,
       true
     >
   >,
-  Expect<Equal<typeof adaptedString, TString>>,
-  Expect<Equal<typeof adaptedDate, TString>>,
-  Expect<Equal<typeof builtString, TString>>,
-  Expect<Equal<typeof chained, TString>>,
-  Expect<Equal<typeof inObject, TObject<{ readonly email: TString }>>>,
-  Expect<Equal<typeof inArray, ReturnType<typeof Type.Array<TString>>>>,
+  Expect<Equals<typeof adaptedString, TString>>,
+  Expect<Equals<typeof adaptedDate, TString>>,
+  Expect<Equals<typeof builtString, TString>>,
+  Expect<Equals<typeof chained, TString>>,
+  Expect<Equals<typeof inObject, TObject<{ readonly email: TString }>>>,
+  Expect<Equals<typeof inArray, ReturnType<typeof Type.Array<TString>>>>,
   Expect<
-    Equal<typeof inOmittable, TObject<{ readonly email: TOptional<TString> }>>
+    Equals<typeof inOmittable, TObject<{ readonly email: TOptional<TString> }>>
   >,
-  Expect<Equal<typeof adaptedObject, TObject<{ known: TString }>>>,
-  Expect<Equal<typeof extended, TObject<{ known: TString }>>>,
-  Expect<Equal<typeof overridden, TObject<{ known: TString }>>>,
-  Expect<Equal<typeof layered, TString>>,
-  Expect<Equal<typeof overDefault, TString>>,
+  Expect<Equals<typeof adaptedObject, TObject<{ known: TString }>>>,
+  Expect<Equals<typeof extended, TObject<{ known: TString }>>>,
+  Expect<Equals<typeof overridden, TObject<{ known: TString }>>>,
+  Expect<Equals<typeof layered, TString>>,
+  Expect<Equals<typeof overDefault, TString>>,
   /**
    * Falls through the adaptation branch, so still precisely `TInteger`. Each of
    * the three covers a different way that has to hold: an entry under another
    * adapter's key only, the same via a hand-written map, and the two adapters'
    * entries coexisting on one schema without either reading the other's.
    */
-  Expect<Equal<typeof adaptedForZodOnly, TInteger>>,
-  Expect<Equal<ToTypeBox<CarryingForeignOnly>, TInteger>>,
-  Expect<Equal<typeof adaptedForBoth, TString>>,
+  Expect<Equals<typeof adaptedForZodOnly, TInteger>>,
+  Expect<Equals<ToTypeBox<CarryingForeignOnly>, TInteger>>,
+  Expect<Equals<typeof adaptedForBoth, TString>>,
   /**
    * An unadapted schema is untouched by any of this — the guard on the
    * optional-property `infer` hazard `AdaptationsOf` exists to avoid (see
    * `Adapter/Types.ts`). Every assertion in `index.types.test.ts` covers the
    * rest of the kinds the same way.
    */
-  Expect<Equal<typeof unadapted, TUnion<[TInteger, TUndefined]>>>,
+  Expect<Equals<typeof unadapted, TUnion<[TInteger, TUndefined]>>>,
   Expect<
-    Equal<
+    Equals<
       typeof inCompute,
       TObject<{ readonly name: TString; readonly slug: TString }>
     >
   >,
   Expect<
-    Equal<
+    Equals<
       typeof inAdaptedCompute,
       TObject<{ readonly name: TString; readonly slug: TInteger }>
     >
   >,
-  Expect<Equal<typeof inDerived, TString>>,
-  Expect<Equal<typeof inAdaptedDerived, TInteger>>,
-  Expect<Equal<typeof inDerivedFromAdaptedTo, TInteger>>,
-  Expect<Equal<typeof inAdaptedDerivedOverAdaptedTo, TBoolean>>,
+  Expect<Equals<typeof inDerived, TString>>,
+  Expect<Equals<typeof inAdaptedDerived, TInteger>>,
+  Expect<Equals<typeof inDerivedFromAdaptedTo, TInteger>>,
+  Expect<Equals<typeof inAdaptedDerivedOverAdaptedTo, TBoolean>>,
 ];
 
 test("an adaptation replaces its kind's own mapping", () => {

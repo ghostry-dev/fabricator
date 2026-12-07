@@ -1,16 +1,11 @@
 import { initialize, Omitted, type Fabricated } from "@ghostry/fabricator";
 import { Meta } from "@ghostry/fabricator/internal";
+import type { Equals, Expect } from "@ghostry/harness";
 
 /**
- * Compile-time assertions, in the same `Equal`/`Expect` form as
- * `Fabrication.types.test.ts`. `Flat` re-maps a shape so the irrelevant `& {}`
- * that `Pretty` adds does not fail the strict `Equal`.
+ * Re-maps a shape so the irrelevant `& {}` that `Pretty` adds does not fail
+ * `Equals`.
  */
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-type Expect<_ extends true> = true;
 type Flat<$T> = { [$K in keyof $T]: $T[$K] };
 
 const { T } = initialize();
@@ -40,7 +35,7 @@ every.refine(({ compute }) => ({
     .from(["first", "nick", "note"])
     .as(({ fabricated }) => {
       const narrowed: Expect<
-        Equal<
+        Equals<
           Flat<typeof fabricated>,
           { first?: string; nick?: "n"; note?: "o" | undefined }
         >
@@ -50,7 +45,7 @@ every.refine(({ compute }) => ({
     }),
   whole: compute(T.string).as(({ fabricated }) => {
     const whole: Expect<
-      Equal<Flat<typeof fabricated>, Flat<Fabricated<typeof every>>>
+      Equals<Flat<typeof fabricated>, Flat<Fabricated<typeof every>>>
     > = true;
     void whole;
     return fabricated.name ?? "";
@@ -66,7 +61,7 @@ const refined = every.refine(({ compute }) => ({
 
 export type Assertions = [
   Expect<
-    Equal<
+    Equals<
       Flat<Fabricated<typeof every>>,
       {
         id?: number;
@@ -79,7 +74,7 @@ export type Assertions = [
     >
   >,
   Expect<
-    Equal<
+    Equals<
       Flat<Fabricated<typeof some>>,
       {
         id: number;
@@ -95,10 +90,10 @@ export type Assertions = [
    * `first` had one version, the partial one, so `.rebase` replaces it and the
    * key is required again; `name` reads `first`, so it stays partial.
    */
-  Expect<Equal<Flat<Fabricated<typeof rebased>>["first"], "Ada">>,
-  Expect<Equal<Flat<Fabricated<typeof rebased>>["name"], string | undefined>>,
+  Expect<Equals<Flat<Fabricated<typeof rebased>>["first"], "Ada">>,
+  Expect<Equals<Flat<Fabricated<typeof rebased>>["name"], string | undefined>>,
   Expect<
-    Equal<
+    Equals<
       Flat<Fabricated<typeof refined>>,
       {
         id?: number;
