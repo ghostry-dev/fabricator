@@ -18,12 +18,12 @@
   },
   "devDependencies": {
     "@rsdoctor/rspack-plugin": "^1.6.5",
-    "@rslib/core": "^1.0.4",
-    "@types/bun": "1.4.4",
+    "@rslib/core": "^1.1.1",
+    "@types/bun": "1.4.5",
     "deno": "2.9.6",
     "jsr": "^0.14.3",
-    "npm": "^12.2.1",
-    "oxfmt": "^0.77.0",
+    "npm": "^12.2.3",
+    "oxfmt": "^0.81.0",
     "typescript": "^7.0.2",
     "typescript-5": "npm:typescript@^5.9.3"
   }
