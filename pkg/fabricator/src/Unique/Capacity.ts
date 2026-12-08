@@ -31,7 +31,7 @@ export type Capacity = (schema: Buildable) => bigint | undefined;
  * - a unique collection's members, distinct only within each value and checked
  *   against the length at construction;
  * - anything under `T.recursive`, whose expansions each build afresh;
- * - a `[Fixed]` field and an `object.compute` source, which never draw;
+ * - a `[Fixed]` field and an `object.derive` source, which never draw;
  * - any node with `.as(...)`, whose producer replaces everything beneath it;
  * - a leaf of unknown size, such as a continuous `T.unique.number` range.
  *
@@ -71,7 +71,7 @@ function walk(node: any, draws: bigint, clock: number, limits: bigint[]): void {
       /**
        * Every stage entry draws: hidden fields and earlier versions too. A
        * `T.partial` field fixed to `Omitted` is never emitted but may still
-       * draw for a compute field reading it, so it counts.
+       * draw for a derived field reading it, so it counts.
        */
       for (const stage of meta.stages) {
         for (const field of Object.values<any>(stage)) {
@@ -84,7 +84,7 @@ function walk(node: any, draws: bigint, clock: number, limits: bigint[]): void {
     case "tuple":
       meta.items.forEach((item: unknown) => visit(item));
       return;
-    case "derive":
+    case "compute":
       meta.from.forEach((item: unknown) => visit(item));
       return;
     case "choice":

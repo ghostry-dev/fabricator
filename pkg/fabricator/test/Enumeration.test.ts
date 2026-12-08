@@ -150,14 +150,14 @@ test("[Fixed] from .override() pins a field to width 1, including an omittable p
   expect("a" in (omitResult.results[0] as any)).toBe(false);
 });
 
-test("a .refine()-computed field adds no axis, and still resolves correctly against pinned values", () => {
-  const { T, Fabricator } = initialize({ salt: "plan-compute" });
+test("a derived field adds no axis, and still resolves correctly against pinned values", () => {
+  const { T, Fabricator } = initialize({ salt: "plan-derive" });
 
-  const schema = T.object({ e: T.enum.uniform(["a", "b"]) }).refine(
-    ({ compute }) => ({
-      upper: compute(T.string).as(({ fabricated }) =>
-        fabricated.e.toUpperCase(),
-      ),
+  const schema = T.object({ e: T.enum.uniform(["a", "b"]) }).derive(
+    ({ derive }) => ({
+      upper: derive(T.string)
+        .from(["e"])
+        .as(({ e }) => e.toUpperCase()),
     }),
   );
   const built = new Fabricator(schema);

@@ -162,28 +162,28 @@ describe("capacity(schema)", () => {
     ).toBeUndefined();
   });
 
-  test("a hidden field kept for a compute field still counts", () => {
+  test("a hidden field kept for a derived field still counts", () => {
     const { T, capacity } = initialize({ salt: "capacity-hidden" });
     const schema = T.object({
       code: T.unique.enum.uniform(["x", "y"]),
       other: T.number,
-    }).refine(({ compute }) => ({
-      label: compute(T.string)
+    }).derive(({ derive }) => ({
+      label: derive(T.string)
         .from(["code"])
-        .as(({ fabricated }) => `code ${fabricated.code}`),
+        .as(({ code }) => `code ${code}`),
     }));
 
     expect(capacity(T.pick(schema, ["label"]))).toBe(BigInt(2));
   });
 
-  test("a field a compute field replaces still counts, unless it is fixed", () => {
+  test("a field a derived field replaces still counts, unless it is fixed", () => {
     const { T, capacity } = initialize({ salt: "capacity-replaced" });
     const base = T.object({ code: T.unique.enum.uniform(["x", "y"]) });
     const replace = (schema: typeof base) =>
-      schema.refine(({ compute }) => ({
-        code: compute(T.string).as(
-          ({ fabricated }) => `code ${fabricated.code}`,
-        ),
+      schema.derive(({ derive }) => ({
+        code: derive(T.string)
+          .from(["code"])
+          .as(({ code }) => `code ${code}`),
       }));
 
     expect(capacity(replace(base))).toBe(BigInt(2));

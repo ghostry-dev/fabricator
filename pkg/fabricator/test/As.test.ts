@@ -116,7 +116,7 @@ test("a built Fabricator's `.schema.as(...)` is genuinely usable, not just type-
   expect(fabricated).toEqual(new Date(2020, 0, 1));
 });
 
-test("`object`: `.extend()`/`.refine()`/`.override()` after `.as(...)` fall back to definition-based fabrication", () => {
+test("`object`: `.extend()`/`.derive()`/`.override()` after `.as(...)` fall back to definition-based fabrication", () => {
   const { T, Fabricator } = initialize({ salt: "as-object-reset" });
 
   const produced = T.object({ x: T.number }).as(() => ({ x: 999 }));

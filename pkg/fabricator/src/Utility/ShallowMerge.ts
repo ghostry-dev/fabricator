@@ -1,7 +1,7 @@
 import { Replace } from "../Types.ts";
 
 /**
- * The definition an `object` schema's `.extend()`/`.refine()` produces: each
+ * The definition an `object` schema's `.extend()`/`.derive()` produces: each
  * field of `$B` replaces the one of the same key in `$A` wholesale. Type only:
  * at runtime that is `object/Stages.ts`.
  *

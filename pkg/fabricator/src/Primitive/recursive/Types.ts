@@ -74,7 +74,7 @@ export type Whereby<$Body> = {
 /**
  * `terminal` is stored as `AnySchema` — once `.whereby(...)` has checked it
  * against `RecursiveValue<$Body>`, nothing downstream needs its precise type
- * (unlike `object.compute`'s `source`, which feeds `Resolved<$Source>`).
+ * (unlike `object.derive`'s `source`, which feeds `Resolved<$Source>`).
  */
 export type Meta<$Body = unknown> = {
   body: $Body;

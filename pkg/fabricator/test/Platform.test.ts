@@ -20,8 +20,9 @@ function walk(dir: string): string[] {
 function externalImports(source: string): string[] {
   /**
    * `\s+`, not `\s*`: ESM `from` specifiers always have whitespace before the
-   * quote (`from "node:async_hooks"`), and `\s*` would also match a string literal
-   * `"from"` used as a structural path segment (`derive`'s `from` slots).
+   * quote (`from "node:async_hooks"`), and `\s*` would also match a string
+   * literal `"from"` used as a structural path segment (`compute`'s `from`
+   * slots).
    */
   return [...source.matchAll(/\bfrom\s+"([^"]+)"/g)]
     .map((match) => match[1]!)

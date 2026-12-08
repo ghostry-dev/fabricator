@@ -13,7 +13,7 @@ import {
 
 /**
  * The stage entry this field wraps, kept as it stood in the source object: an
- * ordinary field, a `[Fixed]` one, or a compute field. `T.partial` never wraps
+ * ordinary field, a `[Fixed]` one, or a derived field. `T.partial` never wraps
  * a presence kind (`object.omittable`, `object.optional`, `object.partial`), so
  * this is never one.
  */
@@ -35,7 +35,7 @@ export type Fabricated<
  * `partialize`), a version with no `depth` being `0`, and is absent with none
  * beneath. It only tells versions apart: an earlier one may have been pruned,
  * so it is not a count of them. Every version of a key is built at the same
- * path, and a hidden version still rolls when a compute field reads it as
+ * path, and a hidden version still rolls when a derived field reads it as
  * emitted, so two partial versions of one key can both roll in one call:
  * `depth` keeps their rolls on separate streams (`Fabricator.ts`'s
  * `toRollPath`). Stored rather than recounted, so pruning an earlier version

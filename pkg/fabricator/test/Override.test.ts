@@ -36,15 +36,15 @@ test("an overridden field's fixed value never disturbs its object's other random
   expect(over3.b).toBe(base3.b);
 });
 
-test("a computed field resolves against an overridden upstream value", () => {
+test("a derived field resolves against an overridden upstream value", () => {
   const { T, Fabricator } = initialize({ salt: "compute-consistency" });
 
   const schema = T.object({
     name: T.string.whereby({ length: { max: 10 } }),
-  }).refine(({ compute }) => ({
-    greeting: compute(T.string).as(
-      ({ fabricated }) => `Hello, ${fabricated.name}`,
-    ),
+  }).derive(({ derive }) => ({
+    greeting: derive(T.string)
+      .from(["name"])
+      .as(({ name }) => `Hello, ${name}`),
   }));
 
   const result = new Fabricator(
@@ -78,11 +78,13 @@ test("overriding a nested object field deep-merges; overriding an array field re
   expect(result.tags).toEqual(["x", "y"]);
 });
 
-test("overriding a computed field directly uses it verbatim when it matches the source kind", () => {
+test("overriding a derived field directly uses it verbatim when it matches the source kind", () => {
   const { T, Fabricator } = initialize({ salt: "compute-override-ok" });
 
-  const schema = T.object({ createdAt: T.date }).refine(({ compute }) => ({
-    day: compute(T.date).as(({ fabricated }) => fabricated.createdAt),
+  const schema = T.object({ createdAt: T.date }).derive(({ derive }) => ({
+    day: derive(T.date)
+      .from(["createdAt"])
+      .as(({ createdAt }) => createdAt),
   }));
 
   const override = new Date("2020-01-01T00:00:00.000Z");
@@ -91,11 +93,13 @@ test("overriding a computed field directly uses it verbatim when it matches the 
   expect(result.day).toEqual(override);
 });
 
-test("overriding a computed field with a value that violates its source kind throws", () => {
+test("overriding a derived field with a value that violates its source kind throws", () => {
   const { T } = initialize({ salt: "compute-override-bad" });
 
-  const schema = T.object({ createdAt: T.date }).refine(({ compute }) => ({
-    day: compute(T.date).as(({ fabricated }) => fabricated.createdAt),
+  const schema = T.object({ createdAt: T.date }).derive(({ derive }) => ({
+    day: derive(T.date)
+      .from(["createdAt"])
+      .as(({ createdAt }) => createdAt),
   }));
 
   expect(() =>
@@ -219,15 +223,15 @@ test("fabricate(overrides) deep-merges a nested object override directly, no .sc
   expect(typeof result.pricing.amount).toBe("number");
 });
 
-test("fabricate(overrides) resolves a computed field against an overridden upstream value", () => {
-  const { T, Fabricator } = initialize({ salt: "fabricate-compute-upstream" });
+test("fabricate(overrides) resolves a derived field against an overridden upstream value", () => {
+  const { T, Fabricator } = initialize({ salt: "fabricate-derive-upstream" });
 
   const built = new Fabricator(
-    T.object({ name: T.string.whereby({ length: { max: 10 } }) }).refine(
-      ({ compute }) => ({
-        greeting: compute(T.string).as(
-          ({ fabricated }) => `Hello, ${fabricated.name}`,
-        ),
+    T.object({ name: T.string.whereby({ length: { max: 10 } }) }).derive(
+      ({ derive }) => ({
+        greeting: derive(T.string)
+          .from(["name"])
+          .as(({ name }) => `Hello, ${name}`),
       }),
     ),
   );
@@ -238,12 +242,14 @@ test("fabricate(overrides) resolves a computed field against an overridden upstr
   expect(result.greeting).toBe("Hello, Widget");
 });
 
-test("fabricate(overrides) uses an overridden computed field verbatim", () => {
-  const { T, Fabricator } = initialize({ salt: "fabricate-compute-direct" });
+test("fabricate(overrides) uses an overridden derived field verbatim", () => {
+  const { T, Fabricator } = initialize({ salt: "fabricate-derive-direct" });
 
   const built = new Fabricator(
-    T.object({ createdAt: T.date }).refine(({ compute }) => ({
-      day: compute(T.date).as(({ fabricated }) => fabricated.createdAt),
+    T.object({ createdAt: T.date }).derive(({ derive }) => ({
+      day: derive(T.date)
+        .from(["createdAt"])
+        .as(({ createdAt }) => createdAt),
     })),
   );
 

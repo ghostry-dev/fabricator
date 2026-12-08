@@ -600,7 +600,7 @@ export type Suggestion =
       format: SuggestedFormat | null;
     } & Notes)
   | ({
-      kind: "derive";
+      kind: "compute";
       from: DateSuggestion;
 
       /**

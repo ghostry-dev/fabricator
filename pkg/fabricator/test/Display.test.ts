@@ -110,7 +110,7 @@ describe("fabricated values print as plain types", () => {
     constant: "x";
     big: bigint;
     choice: number | boolean;
-    derived: number;
+    computed: number;
     empty: null;
     missing: undefined;
     key: symbol;
@@ -139,8 +139,8 @@ describe("fabricated values print as plain types", () => {
 describe("fields keep their declaration order", () => {
   test.each([
     [
-      "RefinedValue",
-      `type RefinedValue = {
+      "DerivedValue",
+      `type DerivedValue = {
     zeta: number;
     mu: string;
     beta: string;
@@ -263,7 +263,7 @@ describe("schemas print under their kind's name", () => {
         whereby: Whereby;
     }>;
     readonly choice: ChoiceSchema<readonly [readonly [number, NumberRegistry], readonly [number, BooleanSchema<{}>]]>;
-    readonly derived: DeriveSchema<readonly [NumberRegistry, NumberRegistry], NumberRegistry>;
+    readonly computed: ComputeSchema<readonly [NumberRegistry, NumberRegistry], NumberRegistry>;
     readonly empty: NullSchema;
     readonly missing: UndefinedSchema;
     readonly key: SymbolRegistry;
@@ -272,13 +272,13 @@ describe("schemas print under their kind's name", () => {
 }>`,
     ],
     /**
-     * `.refine` and `.extend` name `$Adaptations` in what they return, so its
+     * `.derive` and `.extend` name `$Adaptations` in what they return, so its
      * `{}` prints at that level.
      */
     [
-      "Refined",
-      `const Refined: ObjectSchema<{
-    readonly zeta: ComputeSchema<{
+      "Derived",
+      `const Derived: ObjectSchema<{
+    readonly zeta: DeriveSchema<{
         zeta: number;
         mu: string;
         alpha?: number;
@@ -287,10 +287,8 @@ describe("schemas print under their kind's name", () => {
     readonly mu: StringSchema<{
         whereby: Whereby;
     }>;
-    readonly beta: ComputeSchema<{
-        zeta: number;
+    readonly beta: DeriveSchema<{
         mu: string;
-        alpha?: number;
     }, StringRegistry>;
 }, {}>`,
     ],

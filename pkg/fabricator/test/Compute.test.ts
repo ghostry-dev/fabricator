@@ -1,408 +1,236 @@
 import { expect, test } from "./index.ts";
 import { FabricatorError, initialize } from "@ghostry/fabricator";
-import { Meta } from "@ghostry/fabricator/internal";
+import { Children } from "@ghostry/fabricator/internal";
 
-test("a computed field's resolver returning a value matching its source's kind fabricates normally", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-valid" });
+test("joining fabricated parts produces the computed value", () => {
+  const { T, Fabricator } = initialize({ salt: "compute-join" });
 
-  const schema = T.object({ createdAt: T.date }).refine(({ compute }) => ({
-    day: compute(T.date).as(({ fabricated }) => fabricated.createdAt),
-  }));
-
-  const result = new Fabricator(schema).fabricate();
-
-  expect(result.day).toEqual(result.createdAt);
-});
-
-test("a computed field's resolver returning a value that violates its source's declared kind throws at fabricate() time", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-invalid" });
-
-  const schema = T.object({ createdAt: T.date }).refine(({ compute }) => ({
-    // A bug: declares a `date` source but the resolver actually returns a
-    // string — TS's `Resolved<$Source>` would normally catch this at the
-    // call site, but the cast bypasses it, so this must be caught at
-    // runtime instead.
-    day: compute(T.date).as(() => "not-a-date" as unknown as Date),
-  }));
-
-  expect(() => new Fabricator(schema).fabricate()).toThrow();
-});
-
-test("a `.from` resolver is handed only the fields it names", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-from" });
-
-  let seen: string[] = [];
-  const schema = T.object({
-    first: T.always("Ada"),
-    last: T.always("Lovelace"),
-    email: T.always("ada@example.com"),
-  }).refine(({ compute }) => ({
-    name: compute(T.string)
-      .from(["first", "last"])
-      .as(({ fabricated }) => {
-        seen = Object.keys(fabricated);
-        return `${fabricated.first} ${fabricated.last}`;
-      }),
-  }));
-
-  const result = new Fabricator(schema).fabricate();
-
-  expect(result.name).toBe("Ada Lovelace");
-  expect(seen).toEqual(["first", "last"]);
-});
-
-test("an omitted `.from` dependency is absent, not `undefined`", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-from-omitted" });
-
-  const schema = T.object({
-    nickname: T.omittable(T.always("Ace")).weighted({ value: 0 }),
-  }).refine(({ compute }) => ({
-    hasNickname: compute(T.boolean)
-      .from(["nickname"])
-      .as(({ fabricated }) => "nickname" in fabricated),
-  }));
-
-  expect(new Fabricator(schema).fabricate().hasNickname).toBe(false);
-});
-
-test("a `.from` key outside the refine stage's base throws", () => {
-  const { T } = initialize({ salt: "compute-from-unknown" });
-
-  const base = T.object({ a: T.always(1) });
-
-  expect(() =>
-    base.refine(({ compute }) => ({
-      b: compute(T.number)
-        .from(["nope"] as any)
-        .as(() => 2),
-    })),
-  ).toThrow(
-    expect.objectContaining({
-      name: "@ghostry/fabricator:UnknownFieldError",
-      field: "nope",
-      available: ["a"],
-      operation: "compute from",
-    }),
-  );
-});
-
-test("a compute field without `.from` still sees the whole object", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-whole" });
-
-  let seen: string[] = [];
-  const schema = T.object({ a: T.always(1), b: T.always(2) }).refine(
-    ({ compute }) => ({
-      sum: compute(T.number).as(({ fabricated }) => {
-        seen = Object.keys(fabricated);
-        return fabricated.a + fabricated.b;
-      }),
-    }),
+  const built = new Fabricator(
+    T.compute(T.string)
+      .from([T.always("hello"), T.string.as(() => "world")])
+      .as((parts) => parts.join(":")),
   );
 
-  expect(new Fabricator(schema).fabricate().sum).toBe(3);
-  expect(seen).toEqual(["a", "b"]);
+  expect(built.fabricate()).toBe("hello:world");
 });
 
-test("compute fields resolve in stage order, each after the ones it reads", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-order" });
+test("mixed from kinds flow into a template string", () => {
+  const { T, Fabricator } = initialize({ salt: "compute-mixed" });
 
-  const staged = T.object({ a: T.always(1) })
-    .refine(({ compute }) => ({
-      b: compute(T.number)
-        .from(["a"])
-        .as(({ fabricated }) => fabricated.a + 1),
-    }))
-    .refine(({ compute }) => ({
-      c: compute(T.number)
-        .from(["b"])
-        .as(({ fabricated }) => fabricated.b + 1),
-    }));
-
-  expect(new Fabricator(staged).fabricate()).toEqual({ a: 1, b: 2, c: 3 });
-});
-
-test("a later `.refine()` replacing a field an earlier compute field reads leaves that reader on the original", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-stages" });
-
-  const schema = T.object({ y: T.always(1) })
-    .refine(({ compute }) => ({
-      x: compute(T.number)
-        .from(["y"])
-        .as(({ fabricated }) => fabricated.y + 1),
-    }))
-    /** Reads `x`, which read the original `y`: no cycle. */
-    .refine(({ compute }) => ({
-      y: compute(T.number)
-        .from(["x"])
-        .as(({ fabricated }) => fabricated.x * 10),
-    }));
-
-  expect(new Fabricator(schema).fabricate()).toEqual({ y: 20, x: 2 });
-});
-
-test("a fixed compute field reads nothing", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-fixed" });
-
-  const schema = T.object({ y: T.always(1) })
-    .refine(({ compute }) => ({
-      x: compute(T.number)
-        .from(["y"])
-        .as(({ fabricated }) => fabricated.y),
-    }))
-    .override({ x: 5 })
-    .refine(({ compute }) => ({
-      y: compute(T.number)
-        .from(["x"])
-        .as(({ fabricated }) => fabricated.x * 2),
-    }));
-
-  expect(new Fabricator(schema).fabricate()).toEqual({ y: 10, x: 5 });
-});
-
-test("a compute field cannot be placed by `T.object` or `.extend`", () => {
-  const { T } = initialize({ salt: "compute-outside-refine" });
-
-  const staged = T.object({ a: T.always(1) }).refine(({ compute }) => ({
-    b: compute(T.number)
-      .from(["a"])
-      .as(({ fabricated }) => fabricated.a + 1),
-  }));
-  const b = staged[Meta].definition.b;
-
-  expect(() => T.object({ b } as any)).toThrow(
-    expect.objectContaining({
-      name: "@ghostry/fabricator:ComputeOutsideRefineError",
-      field: "b",
-      operation: "object",
-    }),
+  const built = new Fabricator(
+    T.compute(T.string)
+      .from([T.always("n"), T.number.integer.whereby({ min: 1, max: 3 })])
+      .as(([label, n]) => `${label}:${n}`),
   );
-  expect(() => staged.extend(({ base }) => ({ alias: base.b }) as any)).toThrow(
-    expect.objectContaining({
-      name: "@ghostry/fabricator:ComputeOutsideRefineError",
-      field: "alias",
-      operation: "extend",
-    }),
-  );
+
+  const result = built.fabricate();
+  expect(result).toMatch(/^n:[123]$/);
 });
 
-test("a compute field anywhere but an object's own field throws when built", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-detached" });
+test("a compute nested in an object fabricates as a field", () => {
+  const { T, Fabricator } = initialize({ salt: "compute-in-object" });
 
-  const staged = T.object({ a: T.always(1) }).refine(({ compute }) => ({
-    b: compute(T.number).as(({ fabricated }) => fabricated.a + 1),
-  }));
-  const b = staged[Meta].definition.b;
-
-  expect(
-    () => new Fabricator(T.array(b as any).whereby({ length: 1 })),
-  ).toThrow(FabricatorError.DetachedComputeError);
-});
-
-test("`.extend` replacing a field a compute field reads changes what it reads", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-extend" });
-
-  /** `T.enum`, so `"grace"` fits the type `greeting` reads `name` as. */
-  const schema = T.object({ name: T.enum.uniform(["ada", "grace"]) })
-    .refine(({ compute }) => ({
-      greeting: compute(T.string)
-        .from(["name"])
-        .as(({ fabricated }) => `hi ${fabricated.name}`),
-    }))
-    .extend(() => ({ name: T.always("grace") }));
-
-  expect(new Fabricator(schema).fabricate()).toEqual({
-    name: "grace",
-    greeting: "hi grace",
-  });
-});
-
-test("`.extend` after a `.refine()` replaced a field changes only its current version", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-extend-stages" });
-
-  const schema = T.object({ name: T.always("ada") })
-    .refine(({ compute }) => ({
-      greeting: compute(T.string)
-        .from(["name"])
-        .as(({ fabricated }) => `hi ${fabricated.name}`),
-    }))
-    .refine(({ compute }) => ({
-      name: compute(T.string)
-        .from(["name"])
-        .as(({ fabricated }) => fabricated.name.toUpperCase()),
-    }))
-    .refine(({ compute }) => ({
-      shout: compute(T.string)
-        .from(["name"])
-        .as(({ fabricated }) => `${fabricated.name}!`),
-    }))
-    .extend(() => ({ name: T.always("GRACE") }));
-
-  expect(new Fabricator(schema).fabricate()).toEqual({
-    name: "GRACE",
-    greeting: "hi ada",
-    shout: "GRACE!",
-  });
-});
-test("a compute field replacing its own key reads that field's original draw", () => {
-  /** `"derived"`, so the two instances share a clock as well as a salt. */
-  const plain = initialize({ salt: "compute-replace", clock: "derived" });
-  const refined = initialize({ salt: "compute-replace", clock: "derived" });
-
-  const shape = (T: typeof plain.T) =>
+  const built = new Fabricator(
     T.object({
-      name: T.enum.uniform(["ada", "grace", "edsger"]),
-      age: T.number.integer.whereby({ min: 0, max: 99 }),
+      sku: T.compute(T.string)
+        .from([T.always("SKU"), T.number.integer.whereby({ min: 1, max: 9 })])
+        .as(([prefix, n]) => `${prefix}-${n}`),
+    }),
+  );
+
+  expect(built.fabricate().sku).toMatch(/^SKU-[1-9]$/);
+});
+
+test("a compute nested in an array fabricates independently per element", () => {
+  const { T, Fabricator } = initialize({ salt: "compute-in-array" });
+
+  const built = new Fabricator(
+    T.array(
+      T.compute(T.string)
+        .from([T.always("x"), T.number])
+        .as(([prefix, n]) => `${prefix}:${n}`),
+    ).whereby({ length: { min: 20, max: 30 } }),
+  );
+
+  const results = built.fabricate();
+  const suffixes = new Set(results.map((r) => r.slice("x:".length)));
+
+  expect(results.every((r) => r.startsWith("x:"))).toBe(true);
+  expect(suffixes.size).toBeGreaterThan(1);
+});
+
+test("the same salt reproduces the identical compute, including a random draw inside resolve", () => {
+  const build = () => {
+    const { T, Fabricator } = initialize({
+      salt: "compute-repro",
+      clock: "derived",
     });
+    return new Fabricator(
+      T.compute(T.number)
+        .from([T.number])
+        .as(([n], { random }) => n + random.next()),
+    ).fabricate();
+  };
 
-  const schema = shape(refined.T).refine(({ compute }) => ({
-    name: compute(refined.T.string).as(({ fabricated }) =>
-      fabricated.name.toUpperCase(),
-    ),
-  }));
+  expect(build()).toBe(build());
+});
 
-  const before = new plain.Fabricator(shape(plain.T));
-  const after = new refined.Fabricator(schema);
+test("a resolver returning a value that violates its to schema throws ComputeResultMismatchError", () => {
+  const { T, Fabricator } = initialize({ salt: "compute-mismatch" });
 
+  const schema = T.compute(T.string)
+    .from([T.always("hello")])
+    .as(() => 1 as unknown as string);
+
+  expect(() => new Fabricator(schema).fabricate()).toThrow(
+    FabricatorError.ComputeResultMismatchError,
+  );
+});
+
+test("to may be a bare builder or a configured schema", () => {
+  const { T, Fabricator } = initialize({ salt: "compute-to-shapes" });
+
+  const fromBuilder = new Fabricator(
+    T.compute(T.string)
+      .from([T.always("x")])
+      .as(([value]) => value),
+  );
+
+  const fromSchema = new Fabricator(
+    T.compute(T.string.whereby({ length: { max: 5 } }))
+      .from([T.always("y")])
+      .as(([value]) => value),
+  );
+
+  expect(fromBuilder.fabricate()).toBe("x");
+  expect(fromSchema.fabricate()).toBe("y");
+});
+
+test(".adapt(...) is additive to fabrication", () => {
+  const { T, Fabricator } = initialize({ salt: "compute-adapt" });
+
+  const adapter = { key: "test/dummy" as const, convert: () => "ok" };
+
+  const schema = T.compute(T.string)
+    .from([T.always("hello")])
+    .as(([value]) => value)
+    .adapt(adapter, () => "ok");
+
+  expect(new Fabricator(schema).fabricate()).toBe("hello");
+});
+
+test("a compute inside T.recursive whose from contains self terminates", () => {
+  const { T, Fabricator } = initialize({ salt: "compute-recursive" });
+
+  const Tree = T.recursive((self) =>
+    T.object({
+      size: T.compute(T.number)
+        .from([T.array(self).whereby({ length: { max: 2 } })])
+        .as(([children]) => children.length),
+    }),
+  ).whereby({ depth: { max: 2 } });
+
+  const built = new Fabricator(Tree);
   for (let i = 0; i < 20; i++) {
-    const original = before.fabricate();
-    expect(after.fabricate()).toEqual({
-      name: original.name.toUpperCase(),
-      age: original.age,
-    });
+    const node = built.fabricate();
+    expect(typeof node.size).toBe("number");
+    expect(node.size).toBeGreaterThanOrEqual(0);
+    expect(node.size).toBeLessThanOrEqual(2);
   }
 });
 
-test("a `.from` naming its own replaced key is handed only the original", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-replace-from" });
+test("a built compute carries [Children] for each from slot", () => {
+  const { T, Fabricator } = initialize({ salt: "compute-children" });
 
-  let seen: unknown;
-  const schema = T.object({ name: T.always("ada"), age: T.always(36) }).refine(
-    ({ compute }) => ({
-      name: compute(T.string)
-        .from(["name"])
-        .as(({ fabricated }) => {
-          seen = fabricated;
-          return fabricated.name.toUpperCase();
-        }),
-    }),
+  const built = new Fabricator(
+    T.compute(T.string)
+      .from([T.always("hello"), T.always("world")])
+      .as((parts) => parts.join(":")),
   );
 
-  expect(new Fabricator(schema).fabricate()).toEqual({ name: "ADA", age: 36 });
-  expect(seen).toEqual({ name: "ada" });
+  expect(built[Children]).toHaveLength(2);
 });
 
-test("a key replaced twice hands the second resolver the first one's value", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-replace-twice" });
+test("overriding a compute field checks the value against its to kind", () => {
+  const { T } = initialize({ salt: "compute-override" });
 
-  const schema = T.object({ name: T.always("ada") })
-    .refine(({ compute }) => ({
-      name: compute(T.string).as(({ fabricated }) =>
-        fabricated.name.toUpperCase(),
-      ),
-    }))
-    .refine(({ compute }) => ({
-      name: compute(T.string).as(({ fabricated }) => `${fabricated.name}!`),
-    }));
+  const computed = T.compute(T.string)
+    .from([T.always("a")])
+    .as(([value]) => value);
+  const schema = T.object({ sku: computed, maybe: T.nullable(computed) });
 
-  expect(new Fabricator(schema).fabricate()).toEqual({ name: "ADA!" });
+  expect(() => schema.override({ sku: 1 as unknown as string })).toThrow(
+    FabricatorError.InvalidOverrideValueError,
+  );
+  expect(() => schema.override({ maybe: 1 as unknown as string })).toThrow(
+    FabricatorError.InvalidOverrideValueError,
+  );
+  expect(schema.override({ sku: "b", maybe: null })).toBeDefined();
 });
 
-test("replacing an overridden field reads the overridden value", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-replace-fixed" });
+test("a to that is itself a compute checks against that compute's to kind", () => {
+  const { T, Fabricator } = initialize({ salt: "compute-nested-to" });
 
-  const schema = T.object({ name: T.enum.uniform(["ada", "grace"]) })
-    .override({ name: "grace" })
-    .refine(({ compute }) => ({
-      name: compute(T.string).as(({ fabricated }) =>
-        fabricated.name.toUpperCase(),
-      ),
-    }));
+  const inner = T.compute(T.string)
+    .from([T.always("a")])
+    .as(([value]) => value);
+  const schema = T.compute(inner)
+    .from([T.always(1)])
+    .as(([n]) => n as unknown as string);
 
-  expect(new Fabricator(schema).fabricate()).toEqual({ name: "GRACE" });
+  expect(() => new Fabricator(schema).fabricate()).toThrow(
+    FabricatorError.ComputeResultMismatchError,
+  );
 });
 
-test("replacing an omitted field leaves its key absent from the resolver's input", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-replace-omitted" });
+test("combinatorial enumerates every enumerable from slot through resolve", () => {
+  const { T, combinatorial } = initialize({ salt: "compute-combinatorial" });
 
-  const schema = T.object({
-    nickname: T.omittable(T.always("Ace")).weighted({ value: 0 }),
-  }).refine(({ compute }) => ({
-    nickname: compute(T.string).as(({ fabricated }) =>
-      "nickname" in fabricated ? "present" : "absent",
+  const results = [
+    ...combinatorial(
+      T.compute(T.string)
+        .from([T.enum.uniform(["a", "b", "c"]), T.boolean])
+        .as(([letter, flag]) => `${letter}:${flag}`),
     ),
-  }));
+  ];
 
-  expect(new Fabricator(schema).fabricate()).toEqual({ nickname: "absent" });
+  expect(new Set(results)).toEqual(
+    new Set(["a:true", "a:false", "b:true", "b:false", "c:true", "c:false"]),
+  );
 });
 
-test("a `.refine()` replacing a key leaves earlier readers on the original and later ones on the new value", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-replace-readers" });
+test("coverage reaches every option of a from slot, including inside an object", () => {
+  const { T, coverage } = initialize({ salt: "compute-coverage" });
 
-  const schema = T.object({ name: T.always("ada") })
-    .refine(({ compute }) => ({
-      greeting: compute(T.string)
-        .from(["name"])
-        .as(({ fabricated }) => `hi ${fabricated.name}`),
-    }))
-    /**
-     * A plain `.as`, so it reads `greeting` too: `greeting` read the original
-     * `name`, so that is no cycle.
-     */
-    .refine(({ compute }) => ({
-      name: compute(T.string).as(
-        ({ fabricated }) =>
-          `${fabricated.name.toUpperCase()} (${fabricated.greeting})`,
-      ),
-    }))
-    .refine(({ compute }) => ({
-      shout: compute(T.string)
-        .from(["name"])
-        .as(({ fabricated }) => `${fabricated.name}!`),
-    }));
+  const results = [
+    ...coverage(
+      T.object({
+        label: T.compute(T.string)
+          .from([T.boolean])
+          .as(([flag]) => String(flag)),
+      }),
+    ),
+  ];
 
-  expect(new Fabricator(schema).fabricate()).toEqual({
-    name: "ADA (hi ada)",
-    greeting: "hi ada",
-    shout: "ADA (hi ada)!",
-  });
-});
-test("`T.pick`/`T.omit` keep a replaced field's original fabricated", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-replace-subset" });
-
-  const schema = T.object({ name: T.always("ada"), age: T.always(36) })
-    .refine(({ compute }) => ({
-      name: compute(T.string)
-        .from(["name"])
-        .as(({ fabricated }) => fabricated.name.toUpperCase()),
-    }))
-    .refine(({ compute }) => ({
-      greeting: compute(T.string)
-        .from(["name"])
-        .as(({ fabricated }) => `hi ${fabricated.name}`),
-    }));
-
-  expect(new Fabricator(T.omit(schema, ["age"])).fabricate()).toEqual({
-    name: "ADA",
-    greeting: "hi ADA",
-  });
-  expect(new Fabricator(T.pick(schema, ["greeting"])).fabricate()).toEqual({
-    greeting: "hi ADA",
-  });
+  expect(new Set(results.map((r) => r.label))).toEqual(
+    new Set(["true", "false"]),
+  );
 });
 
-test("a per-call override of a replaced key skips its resolver", () => {
-  const { T, Fabricator } = initialize({ salt: "compute-replace-override" });
+test("a to containing self does not make a recursive body unterminable", () => {
+  const { T, Fabricator } = initialize({ salt: "compute-recursive-to" });
 
-  let calls = 0;
-  const schema = T.object({ name: T.always("ada") }).refine(({ compute }) => ({
-    name: compute(T.string).as(({ fabricated }) => {
-      calls++;
-      return fabricated.name.toUpperCase();
+  const Tree = T.recursive((self) =>
+    T.object({
+      children: T.array(self).whereby({ length: { max: 2 } }),
+      echo: T.compute(T.array(self).whereby({ length: { max: 1 } }))
+        .from([])
+        .as(() => []),
     }),
-  }));
+  ).whereby({ depth: { max: 2 } });
 
-  expect(new Fabricator(schema).fabricate({ name: "bob" })).toEqual({
-    name: "bob",
-  });
-  expect(calls).toBe(0);
+  const built = new Fabricator(Tree);
+  for (let i = 0; i < 10; i++) {
+    expect(built.fabricate().echo).toEqual([]);
+  }
 });

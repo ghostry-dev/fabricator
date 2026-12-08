@@ -63,7 +63,7 @@ function fitOf(suggestion: Suggestion): Fit | null {
     case "string":
     case "array":
       return suggestion.fit;
-    case "derive":
+    case "compute":
       return suggestion.from.fit;
     default:
       return null;
@@ -181,12 +181,12 @@ function expression(suggestion: Suggestion): string {
         parts.push(`composition: ${compositionText(composition)}`);
       return `T.string.whereby({ ${parts.join(", ")} }).admits({ length: ${countText(suggestion.admits.length)} })`;
     }
-    case "derive": {
+    case "compute": {
       const resolve =
         suggestion.resolve === "isoDate"
           ? "d.toISOString().slice(0, 10)"
           : "d.toISOString()";
-      return `T.derive({ to: T.string, from: [${expression(suggestion.from)}] }).as(([d]) => ${resolve})`;
+      return `T.compute(T.string).from([${expression(suggestion.from)}]).as(([d]) => ${resolve})`;
     }
     case "boolean":
       return `T.boolean.weighted({ true: ${suggestion.weights.true}, false: ${suggestion.weights.false} })`;

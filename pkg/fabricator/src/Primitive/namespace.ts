@@ -1,6 +1,6 @@
 /**
  * The kind modules as a single namespace object — `Primitive.boolean`,
- * `Primitive.object.compute`, and so on.
+ * `Primitive.object.derive`, and so on.
  *
  * Each kind's `Types.ts` must stay type-only. A value export in the same file
  * as `export type Fabricated = boolean` (or `string`) makes that module a value
@@ -21,8 +21,8 @@ export * as array from "./array/index.ts";
 export * as bigint from "./bigint/index.ts";
 export * as boolean from "./boolean/index.ts";
 export * as choice from "./choice/index.ts";
+export * as compute from "./compute/index.ts";
 export * as date from "./date/index.ts";
-export * as derive from "./derive/index.ts";
 export * as enum from "./enum/index.ts";
 export * as null from "./null/index.ts";
 export * as nullable from "./nullable/index.ts";

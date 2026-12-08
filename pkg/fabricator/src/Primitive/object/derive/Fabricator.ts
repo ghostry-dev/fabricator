@@ -8,65 +8,62 @@ import type { Trace } from "../../../Random/Types.ts";
 import { violatesKind } from "../../../Schema/Core.ts";
 import { Kind, Meta, type Adaptation } from "../../../Types.ts";
 import { type PlainObject } from "../../../Utility/Types.ts";
-import type { ComputeSchema } from "./Schema.ts";
+import type { DeriveSchema } from "./Schema.ts";
 import type { Resolved, Source, Meta as ThisMeta } from "./Types.ts";
 
-export type Fabrication<$Fabricator extends ComputeFabricator<any, Source>> =
-  $Fabricator extends ComputeFabricator<any, infer $Source>
+export type Fabrication<$Fabricator extends DeriveFabricator<any, Source>> =
+  $Fabricator extends DeriveFabricator<any, infer $Source>
     ? Resolved<$Source>
     : never;
 
-export type ComputeFabricator<
-  $Fabricated,
+export type DeriveFabricator<
+  $Input,
   $Source extends Source,
   $Adaptations extends Adaptations = {},
 > = {
-  [Kind]: "object.compute";
-  [Meta]: ThisMeta<$Fabricated, $Source>;
+  [Kind]: "object.derive";
+  [Meta]: ThisMeta<$Input, $Source>;
   readonly trace: Trace;
   readonly [Adaptation]?: $Adaptations;
-  fabricate: (params?: { fabricated: $Fabricated }) => Resolved<$Source>;
+  fabricate: (input?: $Input) => Resolved<$Source>;
 };
 
-export function isObjectComputeFabricator(
+export function isObjectDeriveFabricator(
   candidate: BaseFabricator<unknown>,
-): candidate is ComputeFabricator<unknown, Source> {
-  return candidate[Kind] === "object.compute";
+): candidate is DeriveFabricator<unknown, Source> {
+  return candidate[Kind] === "object.derive";
 }
 
 /**
- * Turn an `object.compute` Schema into a live Fabricator. Unlike every other
- * kind, there's nothing of `source` to build here — a computed field's value
+ * Turn an `object.derive` Schema into a live Fabricator. Unlike every other
+ * kind, there's nothing of `source` to build here — a derived field's value
  * comes entirely from `resolve`, given the fields it reads. Only an `object`'s
  * stage entries are built this way (`Constructor.ts`'s `buildField`); anywhere
- * else is `DetachedComputeError` at build time, and so is `.fabricate()`
+ * else is `DetachedDerivedFieldError` at build time, and so is `.fabricate()`
  * without the fields.
  *
  * `object/Fabricator.ts` hands over exactly `[Meta].dependencies`, each at the
  * version this field reads, so nothing is narrowed here.
  */
-export function Fabricator<
-  $Fabricated extends PlainObject,
-  $Source extends Source,
->(
-  context: FabricatorContext<ComputeSchema<$Fabricated, $Source>>,
-): ComputeFabricator<$Fabricated, $Source> {
+export function Fabricator<$Input extends PlainObject, $Source extends Source>(
+  context: FabricatorContext<DeriveSchema<$Input, $Source>>,
+): DeriveFabricator<$Input, $Source> {
   const { schema, trace } = context;
   return {
-    [Kind]: "object.compute",
+    [Kind]: "object.derive",
     [Meta]: schema[Meta],
     trace,
-    fabricate: (params) => {
-      if (!params) {
-        throw new FabricatorError.DetachedComputeError();
+    fabricate: (input) => {
+      if (!input) {
+        throw new FabricatorError.DetachedDerivedFieldError();
       }
 
       const meta = schema[Meta];
-      const resolved = meta.resolve({ fabricated: params.fabricated });
+      const resolved = meta.resolve(input);
 
       const sourceKind = meta.source[Kind];
       if (violatesKind(sourceKind, resolved)) {
-        throw new FabricatorError.ComputeResultMismatchError(
+        throw new FabricatorError.DerivedFieldResultMismatchError(
           sourceKind,
           resolved,
         );

@@ -164,7 +164,7 @@ export type { Stream } from "./Random/Types.ts";
 /**
  * Uniform pick and Fisher–Yates shuffle over a caller-held list, each taking
  * the `Stream` a producer is already handed. Exported so a caller writing
- * `.as(produce)`, `T.opaque`, or a `T.derive` resolver can draw from a list
+ * `.as(produce)`, `T.opaque`, or a `T.compute` resolver can draw from a list
  * they already have — the same rationale as the `Stream` export. Prefer
  * `T.enum` when the pick can be a schema: it is enumerable and path-keyed;
  * these helpers are for the cases that cannot.

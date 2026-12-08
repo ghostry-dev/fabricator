@@ -171,7 +171,7 @@ type EnumOptions<$Items extends Primitive.enum.Items> =
  * TypeBox schema type a Schema corresponds to — identical to writing the schema
  * by hand with `Type.*`.
  *
- * Mirrors {@link Fabrication}: composites (`object`, `array`, `object.compute`)
+ * Mirrors {@link Fabrication}: composites (`object`, `array`, `object.derive`)
  * recurse into children; every leaf maps to its TypeBox counterpart. `always`
  * (and each `enum` member) maps through {@link ToConst}; anything else falls
  * back to `TSchema`.
@@ -206,7 +206,7 @@ export type ToTypeBox<$Schema> =
    * Structural checks, not `$Schema extends Primitive.bigint.Schema`: every leaf
    * kind's (and `array`'s) `Schema` requires an `as` method a built
    * Fabricator never has, so a nominal check never matches a built one
-   * (`object` needs the same treatment — `extend`/`refine` are required
+   * (`object` needs the same treatment — `extend`/`derive` are required
    * there too). Schema and built Fabricator already share `[Kind]`/
    * `[Meta]`, so reading `[Meta]` off whichever `$Schema` is works for
    * both.
@@ -253,11 +253,11 @@ export type ToTypeBox<$Schema> =
   $Schema extends Primitive.tuple.Core<infer $Items>
     ? TTuple<TupleItems<$Items>> :
 
-  $Schema extends Primitive.derive.Core<any, infer $To>
-    ? ToTypeBox<Primitive.derive.Denoted<$To>> :
+  $Schema extends Primitive.compute.Core<any, infer $To>
+    ? ToTypeBox<Primitive.compute.Denoted<$To>> :
 
-  $Schema extends Primitive.object.compute.Core<any, infer $Source>
-    ? ToTypeBox<Primitive.object.compute.Denoted<$Source>> :
+  $Schema extends Primitive.object.derive.Core<any, infer $Source>
+    ? ToTypeBox<Primitive.object.derive.Denoted<$Source>> :
 
   $Schema extends Primitive.object.omittable.Core<infer $Inner>
     ? TOptional<ToTypeBox<$Inner>> :
@@ -494,21 +494,21 @@ function convert(
     }
 
     /**
-     * A derive resolves to its `to` schema; the resolver that produces the
-     * value is irrelevant to the shape — the same standing as
-     * `object.compute`'s `source`.
+     * A compute resolves to its `to` schema; the resolver that produces the
+     * value is irrelevant to the shape — the same standing as `object.derive`'s
+     * `source`.
      */
-    case "derive": {
-      const s = schema as Primitive.derive.Schema;
+    case "compute": {
+      const s = schema as Primitive.compute.Schema;
       return recurse(s[Meta].to, context);
     }
 
     /**
-     * A computed key resolves to its source's schema; the resolver that
+     * A derived field resolves to its source's schema; the resolver that
      * produces the value is irrelevant to the shape.
      */
-    case "object.compute": {
-      const s = schema as Primitive.object.compute.Schema<any, any>;
+    case "object.derive": {
+      const s = schema as Primitive.object.derive.Schema<any, any>;
       return recurse(s[Meta].source, context);
     }
 
@@ -524,7 +524,7 @@ function convert(
     }
     /**
      * `T.partial`'s wrapper: the key may be absent, and when present holds the
-     * wrapped entry's value — a compute field's through its `source`.
+     * wrapped entry's value — a derived field's through its `source`.
      */
     case "object.partial": {
       const s = schema as Primitive.object.partial.Schema;

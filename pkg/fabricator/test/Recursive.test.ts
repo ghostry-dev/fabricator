@@ -452,7 +452,7 @@ test("a pinned clock reaches every T.recursive expansion", () => {
   expect(ats).toEqual([7000, 7000, 7000, 7000]);
 });
 
-test("a compute field replacing a field that holds `self` is terminated like that field", () => {
+test("a derived field replacing a field that holds `self` is terminated like that field", () => {
   const { T, Fabricator } = initialize({ salt: "recursive-replaced" });
 
   /** Children ordered by `value`, read from the original `children` draw. */
@@ -460,17 +460,15 @@ test("a compute field replacing a field that holds `self` is terminated like tha
     T.object({
       value: T.number.integer.whereby({ min: 0, max: 9 }),
       children: T.array(self).whereby({ length: { max: 3 } }),
-    }).refine(({ compute }) => ({
-      children: compute(T.opaque((): Node[] => []))
+    }).derive(({ derive }) => ({
+      children: derive(T.opaque((): Node[] => []))
         .from(["children"])
         /**
          * `self` is not yet bound inside the body, so its element type is
          * `never` here (see `Fabricated<$Schema>`'s `$Bindings`).
          */
-        .as(({ fabricated }) =>
-          [...(fabricated.children as Node[])].sort(
-            (a, b) => a.value - b.value,
-          ),
+        .as(({ children }) =>
+          [...(children as Node[])].sort((a, b) => a.value - b.value),
         ),
     })),
   ).whereby({ depth: { max: 2 } });

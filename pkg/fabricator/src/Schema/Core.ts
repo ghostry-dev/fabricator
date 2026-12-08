@@ -63,8 +63,8 @@ export function toSchema<
  * a built Fabricator, which both carry a `[Kind]` tag and a `[Meta]`. A bare
  * builder that is a function (`T.array`, `T.recursive`) fails the first test;
  * one that is an object but has no `[Kind]` fails the second. `T.string` and
- * `T.bigint` carry `[Kind]` so they can name a compute source, but have no
- * `[Meta]` until `.whereby(...)`, and fail the third.
+ * `T.bigint` carry `[Kind]` so they can name a derived field's source, but have
+ * no `[Meta]` until `.whereby(...)`, and fail the third.
  */
 export function isBuildable(candidate: unknown): candidate is Buildable {
   if (typeof candidate !== "object" || candidate === null) return false;
@@ -83,10 +83,10 @@ export function isSchema(candidate: unknown): candidate is AnySchema {
 /**
  * The `[Kind]` a schema's fabricated value should be checked against with
  * {@link violatesKind}. For most kinds that is its own `[Kind]`, but
- * `object.compute` and `derive` only declare their value's shape, through
+ * `object.derive` and `compute` only declare their value's shape, through
  * `source` and `to`. Those resolve to that schema's kind, recursively, so a
- * `to` that is itself a `derive` still reaches a checkable kind. Without this,
- * an override of a derive-valued field would be checked against `"derive"`,
+ * `to` that is itself a `compute` still reaches a checkable kind. Without this,
+ * an override of a compute-valued field would be checked against `"compute"`,
  * which accepts anything.
  */
 export function toValueKind(schema: {
@@ -94,9 +94,9 @@ export function toValueKind(schema: {
   [Meta]?: any;
 }): SchemaKind {
   switch (schema[Kind]) {
-    case "object.compute":
+    case "object.derive":
       return toValueKind(schema[Meta].source);
-    case "derive":
+    case "compute":
       return toValueKind(schema[Meta].to);
     default:
       return schema[Kind];
@@ -207,21 +207,21 @@ export function violatesKind(kind: SchemaKind, value: unknown): boolean {
      */
     case "choice":
       return false;
-    case "object.compute":
+    case "object.derive":
       return false;
     /**
-     * Never checked directly. Callers resolve a derive to its `to` kind with
-     * `toValueKind` first: `derive/Fabricator.ts` does this for its resolver's
+     * Never checked directly. Callers resolve a compute to its `to` kind with
+     * `toValueKind` first: `compute/Fabricator.ts` does this for its resolver's
      * result, and `object/Registry.ts`'s `.override()` does it for an override
      * value.
      */
-    case "derive":
+    case "compute":
       return false;
     /**
      * Never checked directly — `object/Registry.ts`'s `.override()` unwraps to
      * the wrapped field's own kind before calling this (see its
      * `isObjectOmittableSchema` branch), the same way it unwraps
-     * `object.compute`.
+     * `object.derive`.
      */
     case "object.omittable":
       return false;
@@ -229,14 +229,14 @@ export function violatesKind(kind: SchemaKind, value: unknown): boolean {
      * Never checked directly — `object/Registry.ts`'s `.override()` unwraps to
      * the wrapped field's own kind (or accepts `Omitted`/ `undefined` outright)
      * before calling this, the same way it unwraps
-     * `object.compute`/`object.omittable`.
+     * `object.derive`/`object.omittable`.
      */
     case "object.optional":
       return false;
     /**
      * Never checked directly — `object/Registry.ts`'s `.override()` unwraps to
      * the wrapped entry's value kind (through `toValueKind`, so a wrapped
-     * compute field's `source`) or accepts `Omitted` outright.
+     * derived field's `source`) or accepts `Omitted` outright.
      */
     case "object.partial":
       return false;
@@ -244,7 +244,7 @@ export function violatesKind(kind: SchemaKind, value: unknown): boolean {
      * Never checked directly — `object/Registry.ts`'s `.override()` unwraps to
      * the wrapped field's own kind (or accepts `undefined` outright) before
      * calling this, the same way it unwraps
-     * `object.compute`/`object.omittable`/`object.optional`.
+     * `object.derive`/`object.omittable`/`object.optional`.
      */
     case "undefinable":
       return false;

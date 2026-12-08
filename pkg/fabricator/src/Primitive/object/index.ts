@@ -1,4 +1,4 @@
-export * as compute from "./compute/index.ts";
+export * as derive from "./derive/index.ts";
 export * from "./Fabricator.ts";
 export * as omittable from "./omittable/index.ts";
 export * as optional from "./optional/index.ts";

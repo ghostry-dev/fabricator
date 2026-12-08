@@ -18,9 +18,9 @@ import { recordOverride } from "../../Unique/Override.ts";
 import { isPollutionKey } from "../../Utility/Core.ts";
 import { type PlainObject } from "../../Utility/Types.ts";
 import {
-  isObjectComputeFabricator,
-  type ComputeFabricator,
-} from "./compute/Fabricator.ts";
+  isObjectDeriveFabricator,
+  type DeriveFabricator,
+} from "./derive/Fabricator.ts";
 import { isObjectOmittableFabricator } from "./omittable/Fabricator.ts";
 import { isObjectOptionalFabricator } from "./optional/Fabricator.ts";
 import { isObjectPartialFabricator } from "./partial/Fabricator.ts";
@@ -83,29 +83,29 @@ export type Fields = Record<string, BaseFabricator<unknown>>;
  * mechanism; the two compose.
  *
  * `schema` is echoed as `.schema` unchanged — callers wanting a
- * `toSchema`-normalized Fabricator (no `extend`/`refine`/`override`) pass that;
+ * `toSchema`-normalized Fabricator (no `extend`/`derive`/`override`) pass that;
  * `Constructor.ts`'s `make` passes `object.rehydrate(...)` so a top-level built
  * Fabricator's `.schema` still composes.
  *
  * `stages` is `[Meta].stages` built (`Stages.ts`), and `fields` is each visible
  * key's current version out of it, which is also `[Children]`, so enumeration
  * never pins a hidden field or an earlier version. Two phases: every ordinary
- * entry first, then the compute entries in stage order. A compute entry only
+ * entry first, then the derived entries in stage order. A derived entry only
  * reads earlier stages, so stage order is already dependency order. Each is
  * handed exactly its `dependencies`, each at the version current before its
  * stage, with an absent one left out. Hidden entries and earlier versions are
  * fabricated like any other and never emitted. Per-call `overrides` reach only
  * the visible current versions — `.override()` rejects a hidden key, and `{
- * validate: false }` must not let one through — so a compute field reading an
+ * validate: false }` must not let one through — so a derived field reading an
  * earlier version of an overridden key still reads that version.
  *
  * An `object.partial` entry (`T.partial`) decides only whether its key is
  * present. Its value comes from the entry it wraps — drawn in phase 1, or
- * resolved in phase 2 when that is a compute field — whenever the key is
- * present or some compute field from before `T.partial` reads that version, so
+ * resolved in phase 2 when that is a derived field — whenever the key is
+ * present or some derived field from before `T.partial` reads that version, so
  * such a reader is always handed a value and every emitted key is the value the
- * source object would have produced. A compute field minted after `T.partial`
- * reads the key as emitted (`compute/Types.ts`'s `emitted`): handed only when
+ * source object would have produced. A derived field minted after `T.partial`
+ * reads the key as emitted (`derive/Types.ts`'s `emitted`): handed only when
  * present, so it sees what the object holds. An override value forces the key
  * present and is what every reader reads; `Omitted` and `Present` (`Types.ts`)
  * switch presence alone.
@@ -159,7 +159,7 @@ export function Fabricator<$Definition extends Definition>(
       const field = stage[key]!;
       /**
        * An `object.partial` entry's value comes from the entry it wraps, which
-       * may be a compute field; only its presence is its own.
+       * may be a derived field; only its presence is its own.
        */
       const partial = isObjectPartialFabricator(field) ? field : undefined;
       const inner: BaseFabricator<unknown> = partial
@@ -172,7 +172,7 @@ export function Fabricator<$Definition extends Definition>(
         partial,
         inner,
         visible: fields[key] === field,
-        reads: isObjectComputeFabricator(inner)
+        reads: isObjectDeriveFabricator(inner)
           ? inner[Meta].dependencies.map((dependency) => ({
               dependency,
               from: stageOf(stages, dependency, at),
@@ -184,11 +184,11 @@ export function Fabricator<$Definition extends Definition>(
   );
 
   /**
-   * Per stage, the keys whose version there some compute entry reads, split by
-   * how (`compute/Types.ts`'s `emitted`). An `object.partial` version in
-   * `consumed` is fabricated even when its key is not emitted, so a compute
+   * Per stage, the keys whose version there some derived entry reads, split by
+   * how (`derive/Types.ts`'s `emitted`). An `object.partial` version in
+   * `consumed` is fabricated even when its key is not emitted, so a derived
    * field from before `T.partial` is handed every input. One in `observed`
-   * rolls its presence even when hidden, since a compute field after
+   * rolls its presence even when hidden, since a derived field after
    * `T.partial` is handed it only when present.
    */
   const consumed = stages.map(() => new Set<string>());
@@ -219,10 +219,10 @@ export function Fabricator<$Definition extends Definition>(
 
     /**
      * Fabricate an entry's value — the wrapped one, for `object.partial` — now,
-     * or in phase 2 when it is a compute field.
+     * or in phase 2 when it is a derived field.
      */
     const evaluate = (entry: (typeof entries)[number]): void => {
-      if (isObjectComputeFabricator(entry.inner)) deferred.push(entry);
+      if (isObjectDeriveFabricator(entry.inner)) deferred.push(entry);
       else values[entry.at]!.set(entry.key, entry.inner.fabricate());
     };
 
@@ -270,9 +270,9 @@ export function Fabricator<$Definition extends Definition>(
       }
 
       /**
-       * A hidden `object.partial` version is kept only because a compute field
+       * A hidden `object.partial` version is kept only because a derived field
        * reads it (`Stages.ts`'s `prune`), and is never emitted, so it rolls
-       * only when some compute field reads it as emitted.
+       * only when some derived field reads it as emitted.
        */
       if (partial) {
         if ((!visible && !observed[at]!.has(key)) || partial.present()) {
@@ -310,7 +310,7 @@ export function Fabricator<$Definition extends Definition>(
 
       values[at]!.set(
         key,
-        (inner as ComputeFabricator<any, any>).fabricate({ fabricated: input }),
+        (inner as DeriveFabricator<any, any>).fabricate(input),
       );
     }
 

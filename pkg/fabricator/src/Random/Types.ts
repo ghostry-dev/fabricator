@@ -38,7 +38,7 @@ export type Algorithm = (seed: string) => NumberGenerator;
  *
  * Attached to every built Fabricator as `.trace` — recording is unconditional,
  * even for a node that never draws (a bare `object`, `always`,
- * `object.compute`). Minting a stream from it (`toStreamFromTrace`) is still
+ * `object.derive`). Minting a stream from it (`toStreamFromTrace`) is still
  * paid only by nodes that draw.
  *
  * Slots, in encoded order:

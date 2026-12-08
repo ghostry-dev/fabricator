@@ -10,10 +10,10 @@ test("a picked schema converts to only its kept properties, hidden dependencies 
     id: T.number.integer.whereby({ min: 1, max: 100 }),
     first: T.string.whereby({ length: { min: 1, max: 8 } }),
     last: T.string.whereby({ length: { min: 1, max: 8 } }),
-  }).refine(({ compute }) => ({
-    name: compute(T.string)
+  }).derive(({ derive }) => ({
+    name: derive(T.string)
       .from(["first", "last"])
-      .as(({ fabricated }) => `${fabricated.first} ${fabricated.last}`),
+      .as(({ first, last }) => `${first} ${last}`),
   }));
 
   const picked = T.pick(User, ["id", "name"]);

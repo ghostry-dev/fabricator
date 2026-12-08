@@ -9,26 +9,26 @@ function setup(salt: string) {
   const instance = initialize({ salt, clock: "derived" });
   const { T } = instance;
 
-  /** `name` is uppercased by a later `.refine()` that reads the original. */
+  /** `name` is uppercased by a later `.derive()` that reads the original. */
   const Staged = T.object({
     name: T.enum.uniform(["ada", "grace"]),
     age: T.number.integer.whereby({ min: 0, max: 99 }),
   })
-    .refine(({ compute }) => ({
-      greeting: compute(T.string)
+    .derive(({ derive }) => ({
+      greeting: derive(T.string)
         .from(["name"])
-        .as(({ fabricated }) => `hi ${fabricated.name}`),
+        .as(({ name }) => `hi ${name}`),
     }))
-    .refine(({ compute }) => ({
-      name: compute(T.string)
+    .derive(({ derive }) => ({
+      name: derive(T.string)
         .from(["name"])
-        .as(({ fabricated }) => fabricated.name.toUpperCase()),
+        .as(({ name }) => name.toUpperCase()),
     }));
 
   return { ...instance, Staged };
 }
 
-test("rebasing a key a `.refine()` replaced changes the input every reader sees", () => {
+test("rebasing a key a `.derive()` replaced changes the input every reader sees", () => {
   const { T, Fabricator, Staged } = setup("rebase-input");
 
   const result = new Fabricator(
@@ -50,16 +50,16 @@ test("every other field keeps its draw", () => {
   expect(rebased.age).toBe(original.age);
 });
 
-test("rebasing a key no `.refine()` replaced is the same as extending it", () => {
+test("rebasing a key no `.derive()` replaced is the same as extending it", () => {
   const { T, Fabricator } = initialize({ salt: "rebase-plain" });
 
   const User = T.object({
     first: T.enum.uniform(["ada", "grace"]),
     last: T.always("hopper"),
-  }).refine(({ compute }) => ({
-    name: compute(T.string)
+  }).derive(({ derive }) => ({
+    name: derive(T.string)
       .from(["first", "last"])
-      .as(({ fabricated }) => `${fabricated.first} ${fabricated.last}`),
+      .as(({ first, last }) => `${first} ${last}`),
   }));
 
   const rebased = new Fabricator(
@@ -73,19 +73,19 @@ test("rebasing a key no `.refine()` replaced is the same as extending it", () =>
   expect(extended).toEqual(rebased);
 });
 
-test("rebasing a key a `.refine()` introduced replaces that compute field", () => {
-  const { T, Fabricator } = initialize({ salt: "rebase-computed" });
+test("rebasing a key a `.derive()` introduced replaces that derived field", () => {
+  const { T, Fabricator } = initialize({ salt: "rebase-derived" });
 
   const schema = T.object({ a: T.always(1) })
-    .refine(({ compute }) => ({
-      b: compute(T.number)
+    .derive(({ derive }) => ({
+      b: derive(T.number)
         .from(["a"])
-        .as(({ fabricated }) => fabricated.a + 1),
+        .as(({ a }) => a + 1),
     }))
-    .refine(({ compute }) => ({
-      c: compute(T.number)
+    .derive(({ derive }) => ({
+      c: derive(T.number)
         .from(["b"])
-        .as(({ fabricated }) => fabricated.b * 10),
+        .as(({ b }) => b * 10),
     }));
 
   expect(new Fabricator(schema.rebase({ b: T.always(5) })).fabricate()).toEqual(
@@ -93,19 +93,19 @@ test("rebasing a key a `.refine()` introduced replaces that compute field", () =
   );
 });
 
-test("a key replaced twice runs both refines over the rebased input", () => {
+test("a key replaced twice runs both derives over the rebased input", () => {
   const { T, Fabricator } = initialize({ salt: "rebase-twice" });
 
   const schema = T.object({ name: T.enum.uniform(["ada", "grace"]) })
-    .refine(({ compute }) => ({
-      name: compute(T.string)
+    .derive(({ derive }) => ({
+      name: derive(T.string)
         .from(["name"])
-        .as(({ fabricated }) => fabricated.name.toUpperCase()),
+        .as(({ name }) => name.toUpperCase()),
     }))
-    .refine(({ compute }) => ({
-      name: compute(T.string)
+    .derive(({ derive }) => ({
+      name: derive(T.string)
         .from(["name"])
-        .as(({ fabricated }) => `${fabricated.name}!`),
+        .as(({ name }) => `${name}!`),
     }));
 
   expect(
@@ -118,10 +118,10 @@ test("a rebase replaces an earlier `.override()` of the original", () => {
 
   const schema = T.object({ name: T.enum.uniform(["ada", "grace"]) })
     .override({ name: "grace" })
-    .refine(({ compute }) => ({
-      name: compute(T.string)
+    .derive(({ derive }) => ({
+      name: derive(T.string)
         .from(["name"])
-        .as(({ fabricated }) => fabricated.name.toUpperCase()),
+        .as(({ name }) => name.toUpperCase()),
     }));
 
   expect(
@@ -185,8 +185,8 @@ test("an unknown field's error lists hidden fields as rebasable too", () => {
   );
 });
 
-test("a rebase cannot place a compute field", () => {
-  const { Staged } = setup("rebase-compute");
+test("a rebase cannot place a derived field", () => {
+  const { Staged } = setup("rebase-derive");
 
   expect(() =>
     Staged.extend(({ base }) => {
@@ -195,7 +195,7 @@ test("a rebase cannot place a compute field", () => {
     }),
   ).toThrow(
     expect.objectContaining({
-      name: "@ghostry/fabricator:ComputeOutsideRefineError",
+      name: "@ghostry/fabricator:DerivedFieldOutsideDeriveError",
       field: "age",
       operation: "rebase",
     }),

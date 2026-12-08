@@ -9,20 +9,20 @@ import type { Trace } from "../../Random/Types.ts";
 import { toValueKind, violatesKind } from "../../Schema/Core.ts";
 import { Children, Kind, Meta, type Adaptation } from "../../Types.ts";
 import type { Fabricated as FromValues } from "../tuple/Types.ts";
-import { Schema, type DeriveSchema } from "./Schema.ts";
+import { Schema, type ComputeSchema } from "./Schema.ts";
 import type { From, Meta as ThisMeta, Resolved, Source } from "./Types.ts";
 
-export type Fabrication<$Fabricator extends DeriveFabricator> =
-  $Fabricator extends DeriveFabricator<
+export type Fabrication<$Fabricator extends ComputeFabricator> =
+  $Fabricator extends ComputeFabricator<
     infer $Schema extends { [Meta]: ThisMeta }
   >
     ? Resolved<$Schema[typeof Meta]["to"]>
     : never;
 
-export type DeriveFabricator<
+export type ComputeFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta },
 > = NaiveFabricator<Resolved<$Schema[typeof Meta]["to"]>> & {
-  [Kind]: "derive";
+  [Kind]: "compute";
   [Meta]: $Schema[typeof Meta];
   readonly trace: Trace;
   [Children]: ReadonlyArray<NaiveFabricator<any>>;
@@ -35,7 +35,7 @@ export type DeriveFabricator<
   fabricate: (params?: {
     from: FromValues<$Schema[typeof Meta]["from"]>;
   }) => Resolved<$Schema[typeof Meta]["to"]>;
-  schema: DeriveSchema<
+  schema: ComputeSchema<
     $Schema[typeof Meta]["from"],
     $Schema[typeof Meta]["to"],
     AdaptationsOf<$Schema>
@@ -56,9 +56,9 @@ export type DeriveFabricator<
  * and here it is always present.
  */
 export function Fabricator<$From extends From, $To extends Source>(
-  context: FabricatorContext<DeriveSchema<$From, $To>>,
+  context: FabricatorContext<ComputeSchema<$From, $To>>,
   from: ReadonlyArray<NaiveFabricator<any>>,
-): DeriveFabricator<DeriveSchema<$From, $To>> {
+): ComputeFabricator<ComputeSchema<$From, $To>> {
   const { schema, algorithm, trace } = context;
   const meta = schema[Meta];
   const rehydrated = Schema(schema);
@@ -67,7 +67,7 @@ export function Fabricator<$From extends From, $To extends Source>(
   const toKind = toValueKind(meta.to);
 
   return {
-    [Kind]: "derive",
+    [Kind]: "compute",
     [Meta]: meta,
     trace,
     [Children]: from,
@@ -78,7 +78,7 @@ export function Fabricator<$From extends From, $To extends Source>(
       const result = resolve(values, { random: stream, clock: trace.clock });
 
       if (violatesKind(toKind, result)) {
-        throw new FabricatorError.DeriveResultMismatchError(toKind, result);
+        throw new FabricatorError.ComputeResultMismatchError(toKind, result);
       }
 
       return result;

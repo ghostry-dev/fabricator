@@ -14,17 +14,17 @@ const User = T.object({
   first: T.string.whereby({ length: { max: 8 } }),
   last: T.string.whereby({ length: { max: 8 } }),
   nickname: T.omittable(T.string.whereby({ length: { max: 8 } })),
-}).refine(({ compute }) => ({
-  name: compute(T.string)
+}).derive(({ derive }) => ({
+  name: derive(T.string)
     .from(["first", "nickname"])
-    .as(({ fabricated }) => {
+    .as((input) => {
       const narrowed: Expect<
-        Equals<Flat<typeof fabricated>, { first: string; nickname?: string }>
+        Equals<Flat<typeof input>, { first: string; nickname?: string }>
       > = true;
       void narrowed;
       // @ts-expect-error `last` is not among the `.from` dependencies.
-      fabricated.last;
-      return fabricated.first;
+      input.last;
+      return input.first;
     }),
 }));
 
@@ -51,8 +51,8 @@ export function rejected(): void {
   // @ts-expect-error `nope` is not a field of `User`.
   T.omit(User, ["nope"]);
 
-  T.object({ a: T.always(1) }).refine(({ compute }) => ({
-    // @ts-expect-error `nope` is not a field of the refine stage's base.
-    b: compute(T.number).from(["nope"]),
+  T.object({ a: T.always(1) }).derive(({ derive }) => ({
+    // @ts-expect-error `nope` is not a field of the derive stage's base.
+    b: derive(T.number).from(["nope"]),
   }));
 }

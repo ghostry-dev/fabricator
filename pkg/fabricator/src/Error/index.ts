@@ -261,28 +261,27 @@ export namespace FabricatorError {
   }
 
   /**
-   * A `.refine()`-computed field built or fabricated outside the object that
-   * owns it: placed in an array, tuple, or any other position, or a built
-   * field's `.fabricate()` called on its own. A computed field's value is
-   * derived from its sibling fields, so there is nothing to resolve against
-   * anywhere else.
+   * A derived field built or fabricated outside the object that owns it: placed
+   * in an array, tuple, or any other position, or a built field's
+   * `.fabricate()` called on its own. A derived field's value is derived from
+   * its sibling fields, so there is nothing to resolve against anywhere else.
    */
-  export class DetachedComputeError extends FabricatorError {
+  export class DetachedDerivedFieldError extends FabricatorError {
     constructor() {
       super();
-      this.name = "@ghostry/fabricator:DetachedComputeError";
+      this.name = "@ghostry/fabricator:DetachedDerivedFieldError";
       this.message =
-        "A `.refine()`-computed field can only be built and fabricated as a "
+        "A derived field can only be built and fabricated as a "
         + "field of the object that owns it, which supplies the fields its "
         + "resolver reads.";
     }
   }
 
   /**
-   * A `.refine()`-computed field's resolver returned a value of the wrong shape
-   * for the source schema it was declared against.
+   * A derived field's resolver returned a value of the wrong shape for the
+   * source schema it was declared against.
    */
-  export class ComputeResultMismatchError extends FabricatorError {
+  export class DerivedFieldResultMismatchError extends FabricatorError {
     constructor(
       /**
        * The `[Kind]` of the field's source schema.
@@ -295,21 +294,21 @@ export namespace FabricatorError {
       public readonly value: unknown,
     ) {
       super();
-      this.name = "@ghostry/fabricator:ComputeResultMismatchError";
+      this.name = "@ghostry/fabricator:DerivedFieldResultMismatchError";
       this.message =
-        "A `.refine()`-computed field's resolver returned a value of type "
+        "A derived field's resolver returned a value of type "
         + `${typeof value} that does not match its "${kind}" source schema.`;
     }
   }
 
   /**
-   * A `T.derive` resolver returned a value of the wrong shape for the `to`
+   * A `T.compute` resolver returned a value of the wrong shape for the `to`
    * schema it was declared against.
    */
-  export class DeriveResultMismatchError extends FabricatorError {
+  export class ComputeResultMismatchError extends FabricatorError {
     constructor(
       /**
-       * The `[Kind]` of the derive's `to` schema.
+       * The `[Kind]` of the compute's `to` schema.
        */
       public readonly kind: string,
 
@@ -319,9 +318,9 @@ export namespace FabricatorError {
       public readonly value: unknown,
     ) {
       super();
-      this.name = "@ghostry/fabricator:DeriveResultMismatchError";
+      this.name = "@ghostry/fabricator:ComputeResultMismatchError";
       this.message =
-        "A T.derive resolver returned a value of type "
+        "A T.compute resolver returned a value of type "
         + `${typeof value} that does not match its \`to\` schema ("${kind}").`;
     }
   }
@@ -330,7 +329,7 @@ export namespace FabricatorError {
    * A key names a field the object schema does not define — most often a typo,
    * which is why the known fields are listed. One failure reached from
    * different places: `.override()`, `.rebase()`, `T.pick`, `T.omit`,
-   * `T.partial`, and a compute field's `.from([...])`, told apart by
+   * `T.partial`, and a derived field's `.from([...])`, told apart by
    * `operation`.
    */
   export class UnknownFieldError extends FabricatorError {
@@ -341,8 +340,8 @@ export namespace FabricatorError {
       public readonly field: string,
 
       /**
-       * Every field the schema does define, in definition order. For `"compute
-       * from"`, the fields the enclosing `.refine()` stage can read.
+       * Every field the schema does define, in definition order. For `"derive
+       * from"`, the fields the enclosing `.derive()` stage can read.
        */
       public readonly available: ReadonlyArray<string>,
 
@@ -354,7 +353,7 @@ export namespace FabricatorError {
         | "pick"
         | "omit"
         | "make partial"
-        | "compute from"
+        | "derive from"
         | "rebase",
     ) {
       super();
@@ -368,7 +367,7 @@ export namespace FabricatorError {
     }
   }
 
-  /** How `ComputeOutsideRefineError` names each place. */
+  /** How `DerivedFieldOutsideDeriveError` names each place. */
   const PLACES = {
     object: "T.object",
     extend: ".extend",
@@ -376,15 +375,15 @@ export namespace FabricatorError {
   } as const;
 
   /**
-   * A `.refine()`-computed field placed in an object some other way: in
-   * `T.object(...)`, or passed to `.extend(...)` or `.rebase(...)`. A computed
-   * field reads the object as of the `.refine()` stage that created it, so it
-   * only exists inside that stage.
+   * A derived field placed in an object some other way: in `T.object(...)`, or
+   * passed to `.extend(...)` or `.rebase(...)`. A derived field reads the
+   * object as of the `.derive()` stage that created it, so it only exists
+   * inside that stage.
    */
-  export class ComputeOutsideRefineError extends FabricatorError {
+  export class DerivedFieldOutsideDeriveError extends FabricatorError {
     constructor(
       /**
-       * The field the computed field was placed under.
+       * The field the derived field was placed under.
        */
       public readonly field: string,
 
@@ -394,10 +393,10 @@ export namespace FabricatorError {
       public readonly operation: "object" | "extend" | "rebase",
     ) {
       super();
-      this.name = "@ghostry/fabricator:ComputeOutsideRefineError";
+      this.name = "@ghostry/fabricator:DerivedFieldOutsideDeriveError";
       this.message =
-        `Cannot place a computed field in \`${PLACES[operation]}(...)\`: "${field}". `
-        + "Add computed fields with `.refine(({ compute }) => ...)`.";
+        `Cannot place a derived field in \`${PLACES[operation]}(...)\`: "${field}". `
+        + "Add derived fields with `.derive(({ derive }) => ...)`.";
     }
   }
 

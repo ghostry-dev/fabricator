@@ -26,10 +26,10 @@ function setup(salt: string) {
     first: T.string.whereby({ length: { min: 3, max: 8 } }),
     last: T.string.whereby({ length: { min: 3, max: 8 } }),
     email: T.string.whereby({ length: { min: 5, max: 20 } }),
-  }).refine(({ compute }) => ({
-    name: compute(T.string)
+  }).derive(({ derive }) => ({
+    name: derive(T.string)
       .from(["first", "last"])
-      .as(({ fabricated }) => `${fabricated.first} ${fabricated.last}`),
+      .as(({ first, last }) => `${first} ${last}`),
   }));
 
   return { ...instance, User };
@@ -73,7 +73,7 @@ test("a kept field fabricates the same value it does on the source", () => {
   expect(picked).toEqual({ id: full.id, email: full.email });
 });
 
-test("a kept compute field's dropped dependencies are fabricated hidden", () => {
+test("a kept derived field's dropped dependencies are fabricated hidden", () => {
   const { T, Fabricator, User } = setup("subset-hidden");
 
   const picked = T.pick(User, ["id", "name"]);
@@ -84,7 +84,7 @@ test("a kept compute field's dropped dependencies are fabricated hidden", () => 
   expect(hiddenOf(picked)).toEqual(["first", "last"]);
 });
 
-test("a hidden dependency yields the same compute value as on the source", () => {
+test("a hidden dependency yields the same derived value as on the source", () => {
   const a = setup("subset-hidden-parity");
   const b = setup("subset-hidden-parity");
 
@@ -94,31 +94,33 @@ test("a hidden dependency yields the same compute value as on the source", () =>
   expect(picked).toEqual({ name: full.name });
 });
 
-test("dependencies are followed transitively, through compute fields with and without `.from`", () => {
+test("dependencies are followed transitively, through derived fields", () => {
   const { T, Fabricator } = initialize({ salt: "subset-chain" });
 
   const schema = T.object({ x: T.always(1), unrelated: T.always(0) })
-    .refine(({ compute }) => ({
-      a: compute(T.number)
+    .derive(({ derive }) => ({
+      a: derive(T.number)
         .from(["x"])
-        .as(({ fabricated }) => fabricated.x + 1),
+        .as(({ x }) => x + 1),
     }))
-    .refine(({ compute }) => ({
-      b: compute(T.number).as(({ fabricated }) => fabricated.a * 10),
+    .derive(({ derive }) => ({
+      b: derive(T.number)
+        .from(["a"])
+        .as(({ a }) => a * 10),
     }))
-    .refine(({ compute }) => ({
-      c: compute(T.number)
+    .derive(({ derive }) => ({
+      c: derive(T.number)
         .from(["b"])
-        .as(({ fabricated }) => fabricated.b + 5),
+        .as(({ b }) => b + 5),
     }));
 
   const picked = T.pick(schema, ["a", "c"]);
 
   expect(new Fabricator(picked).fabricate()).toEqual({ a: 2, c: 25 });
-  expect(hiddenOf(picked)).toEqual(["b", "unrelated", "x"]);
+  expect(hiddenOf(picked)).toEqual(["b", "x"]);
 });
 
-test("a compute field with a fixed value needs none of its dependencies", () => {
+test("a derived field with a fixed value needs none of its dependencies", () => {
   const { T, Fabricator, User } = setup("subset-fixed");
 
   const picked = T.pick(User.override({ name: "Fixed Name" }), ["name"]);
@@ -200,7 +202,7 @@ test("hidden fields carry through a pick of a pick", () => {
   expect(hiddenOf(twice)).toEqual(["first", "last"]);
 });
 
-test("dropping the compute field drops its hidden dependencies too", () => {
+test("dropping the derived field drops its hidden dependencies too", () => {
   const { T, User } = setup("subset-nested-drop");
 
   const once = T.pick(User, ["id", "name"]);
@@ -246,10 +248,10 @@ test("a hidden `self` terminates like a visible one", () => {
     T.pick(
       T.object({
         children: T.array(self).whereby({ length: { max: 2 } }),
-      }).refine(({ compute }) => ({
-        count: compute(T.number)
+      }).derive(({ derive }) => ({
+        count: derive(T.number)
           .from(["children"])
-          .as(({ fabricated }) => fabricated.children.length),
+          .as(({ children }) => children.length),
       })),
       ["count"],
     ),

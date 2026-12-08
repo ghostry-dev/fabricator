@@ -84,7 +84,7 @@ const inObject = toTypeBox(T.object({ email }));
 const inArray = toTypeBox(T.array(email).whereby({ length: 3 }));
 const inOmittable = toTypeBox(T.object({ email: T.omittable(email) }));
 
-/** An `object` carries its map through `extend`/`refine`/`override`. */
+/** An `object` carries its map through `extend`/`derive`/`override`. */
 const record = T.object({ x: T.number.integer }).adapt(typebox, () =>
   Type.Object({ known: Type.String() }),
 );
@@ -132,51 +132,53 @@ T.number.integer.adapt(zod, () => Type.Integer());
 T.number.integer.adapt("test/zod", () => "z.number()");
 
 /**
- * A computed field ordinarily maps via the `source` it derives its shape from;
+ * A derived field ordinarily maps via the `source` it derives its shape from;
  * adapting the field itself is how the two are told apart. Adapted to an
  * integer deliberately, so this diverges from what the `T.string` source would
  * have produced — an adaptation returning `TString` here would assert nothing.
  */
-const computed = T.object({
+const derived = T.object({
   name: T.string.whereby({ length: { max: 4 } }),
-}).refine(({ compute }) => ({
-  slug: compute(T.string).as(({ fabricated }) => fabricated.name.toLowerCase()),
+}).derive(({ derive }) => ({
+  slug: derive(T.string)
+    .from(["name"])
+    .as(({ name }) => name.toLowerCase()),
 }));
-const adaptedComputed = T.object({
+const adaptedDerived = T.object({
   name: T.string.whereby({ length: { max: 4 } }),
-}).refine(({ compute }) => ({
-  slug: compute(T.string)
-    .as(({ fabricated }) => fabricated.name.toLowerCase())
+}).derive(({ derive }) => ({
+  slug: derive(T.string)
+    .from(["name"])
+    .as(({ name }) => name.toLowerCase())
     .adapt(typebox, () => Type.Integer({ minimum: 1 })),
 }));
-const inCompute = toTypeBox(computed);
-const inAdaptedCompute = toTypeBox(adaptedComputed);
-
-const derived = T.derive({ to: T.string, from: [T.always("hello")] }).as(
-  ([value]) => value,
-);
-const adaptedDerived = derived.adapt(typebox, () =>
-  Type.Integer({ minimum: 1 }),
-);
 const inDerived = toTypeBox(derived);
 const inAdaptedDerived = toTypeBox(adaptedDerived);
 
+const computed = T.compute(T.string)
+  .from([T.always("hello")])
+  .as(([value]) => value);
+const adaptedComputed = computed.adapt(typebox, () =>
+  Type.Integer({ minimum: 1 }),
+);
+const inComputed = toTypeBox(computed);
+const inAdaptedComputed = toTypeBox(adaptedComputed);
+
 /**
  * `to` is reached through the same adaptation lookup as any nested node, so an
- * adapted `to` is honored, and an adaptation on the derive itself still wins.
+ * adapted `to` is honored, and an adaptation on the compute itself still wins.
  */
 const adaptedTo = T.string
   .whereby({ length: { max: 5 } })
   .adapt(typebox, () => Type.Integer({ minimum: 1 }));
-const derivedFromAdaptedTo = T.derive({
-  to: adaptedTo,
-  from: [T.always("hello")],
-}).as(([value]) => value);
-const adaptedDerivedOverAdaptedTo = derivedFromAdaptedTo.adapt(typebox, () =>
+const computedFromAdaptedTo = T.compute(adaptedTo)
+  .from([T.always("hello")])
+  .as(([value]) => value);
+const adaptedComputedOverAdaptedTo = computedFromAdaptedTo.adapt(typebox, () =>
   Type.Boolean(),
 );
-const inDerivedFromAdaptedTo = toTypeBox(derivedFromAdaptedTo);
-const inAdaptedDerivedOverAdaptedTo = toTypeBox(adaptedDerivedOverAdaptedTo);
+const inComputedFromAdaptedTo = toTypeBox(computedFromAdaptedTo);
+const inAdaptedComputedOverAdaptedTo = toTypeBox(adaptedComputedOverAdaptedTo);
 
 /**
  * The producer's parameter as a caller actually receives it — read back off a
@@ -236,20 +238,20 @@ export type Assertions = [
   Expect<Equals<typeof unadapted, TUnion<[TInteger, TUndefined]>>>,
   Expect<
     Equals<
-      typeof inCompute,
+      typeof inDerived,
       TObject<{ readonly name: TString; readonly slug: TString }>
     >
   >,
   Expect<
     Equals<
-      typeof inAdaptedCompute,
+      typeof inAdaptedDerived,
       TObject<{ readonly name: TString; readonly slug: TInteger }>
     >
   >,
-  Expect<Equals<typeof inDerived, TString>>,
-  Expect<Equals<typeof inAdaptedDerived, TInteger>>,
-  Expect<Equals<typeof inDerivedFromAdaptedTo, TInteger>>,
-  Expect<Equals<typeof inAdaptedDerivedOverAdaptedTo, TBoolean>>,
+  Expect<Equals<typeof inComputed, TString>>,
+  Expect<Equals<typeof inAdaptedComputed, TInteger>>,
+  Expect<Equals<typeof inComputedFromAdaptedTo, TInteger>>,
+  Expect<Equals<typeof inAdaptedComputedOverAdaptedTo, TBoolean>>,
 ];
 
 test("an adaptation replaces its kind's own mapping", () => {
@@ -276,14 +278,16 @@ test("chaining a builder method keeps the adaptation", () => {
   expect(toTypeBox(email.adapt(zod, () => "z.string()")).format).toBe("email");
 });
 
-test("an `object` keeps its adaptation through extend/refine/override", () => {
+test("an `object` keeps its adaptation through extend/derive/override", () => {
   expect(adaptedObject.properties.known.type).toBe("string");
   expect(extended.properties.known.type).toBe("string");
   expect(overridden.properties.known.type).toBe("string");
   expect(
     toTypeBox(
-      record.refine(({ compute }) => ({
-        y: compute(T.number.integer).as(({ fabricated }) => fabricated.x + 1),
+      record.derive(({ derive }) => ({
+        y: derive(T.number.integer)
+          .from(["x"])
+          .as(({ x }) => x + 1),
       })),
     ).properties.known.type,
   ).toBe("string");
@@ -296,34 +300,36 @@ test("a nested adapted field is adapted wherever it sits", () => {
   expect(inOmittable.required).toBeUndefined();
 });
 
-test("an adapted computed field maps via its adaptation, not its source", () => {
-  expect(inCompute.properties.slug.type).toBe("string");
-  expect(inAdaptedCompute.properties.slug.type).toBe("integer");
-  /** Built first, too — the compute branch of `AsFabricator`. */
-  expect(toTypeBox(new Fabricator(adaptedComputed)).properties.slug.type).toBe(
+test("an adapted derived field maps via its adaptation, not its source", () => {
+  expect(inDerived.properties.slug.type).toBe("string");
+  expect(inAdaptedDerived.properties.slug.type).toBe("integer");
+  /** Built first, too — the derived-field branch of `AsFabricator`. */
+  expect(toTypeBox(new Fabricator(adaptedDerived)).properties.slug.type).toBe(
     "integer",
   );
 
   /** And resolving the value is untouched by any of it. */
-  const fabricated = new Fabricator(adaptedComputed).fabricate();
+  const fabricated = new Fabricator(adaptedDerived).fabricate();
   expect(fabricated.slug).toBe(fabricated.name.toLowerCase());
 });
 
-test("an adapted derive maps via its adaptation, not its to schema", () => {
-  expect(inDerived.type).toBe("string");
-  expect(inAdaptedDerived.type).toBe("integer");
-  expect(toTypeBox(new Fabricator(adaptedDerived)).type).toBe("integer");
-  expect(new Fabricator(adaptedDerived).fabricate()).toBe("hello");
+test("an adapted compute maps via its adaptation, not its to schema", () => {
+  expect(inComputed.type).toBe("string");
+  expect(inAdaptedComputed.type).toBe("integer");
+  expect(toTypeBox(new Fabricator(adaptedComputed)).type).toBe("integer");
+  expect(new Fabricator(adaptedComputed).fabricate()).toBe("hello");
 });
 
-test("a derive defers to an adapted to, unless the derive itself is adapted", () => {
-  expect(inDerivedFromAdaptedTo.type).toBe("integer");
-  expect(toTypeBox(new Fabricator(derivedFromAdaptedTo)).type).toBe("integer");
-  expect(inAdaptedDerivedOverAdaptedTo.type).toBe("boolean");
-  expect(toTypeBox(new Fabricator(adaptedDerivedOverAdaptedTo)).type).toBe(
+test("a compute defers to an adapted to, unless the compute itself is adapted", () => {
+  expect(inComputedFromAdaptedTo.type).toBe("integer");
+  expect(toTypeBox(new Fabricator(computedFromAdaptedTo)).type).toBe("integer");
+  expect(inAdaptedComputedOverAdaptedTo.type).toBe("boolean");
+  expect(toTypeBox(new Fabricator(adaptedComputedOverAdaptedTo)).type).toBe(
     "boolean",
   );
-  expect(new Fabricator(adaptedDerivedOverAdaptedTo).fabricate()).toBe("hello");
+  expect(new Fabricator(adaptedComputedOverAdaptedTo).fabricate()).toBe(
+    "hello",
+  );
 });
 
 test("a nested adapted `object` field survives `.override(...)`", () => {

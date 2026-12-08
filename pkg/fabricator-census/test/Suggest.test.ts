@@ -273,7 +273,7 @@ describe("strings", () => {
     );
     const suggestion = suggested(values);
     expect(suggestion).toMatchObject({
-      kind: "derive",
+      kind: "compute",
       resolve: "isoDateTime",
       from: { kind: "date", whereby: { min: values[0], max: values[199] } },
     });
@@ -286,7 +286,7 @@ describe("strings", () => {
       (_, i) => `2024-01-${String(i + 1).padStart(2, "0")} 10:00`,
     );
     const suggestion = suggested(values);
-    expect(suggestion.kind).toBe("derive");
+    expect(suggestion.kind).toBe("compute");
     expect(suggestion.notes.join(" ")).toContain("local time");
   });
 
@@ -296,7 +296,7 @@ describe("strings", () => {
       (_, i) => `2024-02-${String(i + 1).padStart(2, "0")}`,
     );
     expect(suggested(values)).toMatchObject({
-      kind: "derive",
+      kind: "compute",
       resolve: "isoDate",
     });
   });

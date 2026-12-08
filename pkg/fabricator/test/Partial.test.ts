@@ -17,10 +17,10 @@ function setup(salt: string) {
     first: T.string.whereby({ length: { min: 3, max: 8 } }),
     last: T.string.whereby({ length: { min: 3, max: 8 } }),
     email: T.string.whereby({ length: { min: 5, max: 20 } }),
-  }).refine(({ compute }) => ({
-    name: compute(T.string)
+  }).derive(({ derive }) => ({
+    name: derive(T.string)
       .from(["first", "last"])
-      .as(({ fabricated }) => `${fabricated.first} ${fabricated.last}`),
+      .as(({ first, last }) => `${first} ${last}`),
   }));
 
   return { ...instance, User };
@@ -34,7 +34,7 @@ function sample<$T>(fabricate: () => $T, times = SAMPLE): ReadonlyArray<$T> {
 }
 
 describe("presence", () => {
-  test("every key, the computed one included, is seen both present and absent", () => {
+  test("every key, the derived one included, is seen both present and absent", () => {
     const { T, Fabricator, User } = setup("partial-every-key");
 
     const built = new Fabricator(T.partial(User));
@@ -136,7 +136,7 @@ describe("coherence with the source", () => {
     }
   });
 
-  test("read and computed keys match the source on every call, emitted or not", () => {
+  test("read and derived keys match the source on every call, emitted or not", () => {
     const a = setup("partial-lockstep");
     const b = setup("partial-lockstep");
 
@@ -159,7 +159,7 @@ describe("coherence with the source", () => {
     expect(names).toBeGreaterThan(0);
   });
 
-  test("a computed field still reads an input that is not emitted", () => {
+  test("a derived field still reads an input that is not emitted", () => {
     const { T, Fabricator, User } = setup("partial-hidden-input");
 
     const built = new Fabricator(T.partial(User));
@@ -173,8 +173,8 @@ describe("coherence with the source", () => {
     }
   });
 
-  test("a computed field added after `T.partial` is handed exactly the keys the object holds", () => {
-    const { T, Fabricator, User } = setup("partial-refine-reader");
+  test("a derived field added after `T.partial` is handed exactly the keys the object holds", () => {
+    const { T, Fabricator, User } = setup("partial-derive-reader");
 
     /**
      * Collected rather than asserted inside the resolver, so a mismatch fails
@@ -182,11 +182,13 @@ describe("coherence with the source", () => {
      */
     const handed: Array<Record<string, unknown>> = [];
     const built = new Fabricator(
-      T.partial(User).refine(({ compute }) => ({
-        initial: compute(T.string).as(({ fabricated }) => {
-          handed.push({ ...fabricated });
-          return fabricated.first?.[0] ?? "-";
-        }),
+      T.partial(User).derive(({ derive }) => ({
+        initial: derive(T.string)
+          .from(KEYS)
+          .as((input) => {
+            handed.push({ ...input });
+            return input.first?.[0] ?? "-";
+          }),
       })),
     );
 
@@ -209,18 +211,18 @@ describe("coherence with the source", () => {
   });
 
   test("a hidden partial version read after `T.partial` still rolls", () => {
-    const { T, Fabricator, User } = setup("partial-refine-hidden");
+    const { T, Fabricator, User } = setup("partial-derive-hidden");
 
-    const Replaced = T.partial(User, ["first"]).refine(({ compute }) => ({
-      first: compute(T.string)
+    const Replaced = T.partial(User, ["first"]).derive(({ derive }) => ({
+      first: derive(T.string)
         .from(["first"])
-        .as(({ fabricated }) => fabricated.first ?? "anon"),
+        .as(({ first }) => first ?? "anon"),
     }));
     const Picked = T.pick(
-      T.partial(User, ["first"]).refine(({ compute }) => ({
-        initial: compute(T.string)
+      T.partial(User, ["first"]).derive(({ derive }) => ({
+        initial: derive(T.string)
           .from(["first"])
-          .as(({ fabricated }) => fabricated.first?.[0] ?? "-"),
+          .as(({ first }) => first?.[0] ?? "-"),
       })),
       ["initial"],
     );
@@ -238,10 +240,10 @@ describe("coherence with the source", () => {
     const { T, Fabricator, User } = setup("partial-stacked");
 
     const Twice = T.partial(
-      T.partial(User, ["first"]).refine(({ compute }) => ({
-        first: compute(T.string)
+      T.partial(User, ["first"]).derive(({ derive }) => ({
+        first: derive(T.string)
           .from(["first"])
-          .as(({ fabricated }) => fabricated.first ?? "anon"),
+          .as(({ first }) => first ?? "anon"),
       })),
       ["first"],
     );
@@ -263,9 +265,9 @@ describe("coherence with the source", () => {
 
 describe("replay", () => {
   /**
-   * `first` made partial once, replaced by a computed field, replaced by a
-   * drawn one, and made partial again. `seen` still reads the earlier version,
-   * so the later wrapper is stacked on it and wraps a value that draws.
+   * `first` made partial once, replaced by a derived field, replaced by a drawn
+   * one, and made partial again. `seen` still reads the earlier version, so the
+   * later wrapper is stacked on it and wraps a value that draws.
    */
   function stacked(salt: string) {
     const instance = initialize({ salt, clock: "derived" });
@@ -275,11 +277,13 @@ describe("replay", () => {
       T.object({ first: T.string.whereby({ length: 6 }) }),
     );
     const Twice = T.partial(
-      Once.refine(({ compute }) => ({
-        seen: compute(T.boolean)
+      Once.derive(({ derive }) => ({
+        seen: derive(T.boolean)
           .from(["first"])
-          .as(({ fabricated }) => "first" in fabricated),
-        first: compute(T.string).as(() => "replaced"),
+          .as((input) => "first" in input),
+        first: derive(T.string)
+          .from([])
+          .as(() => "replaced"),
       })).extend(() => ({ first: T.string.whereby({ length: 10 }) })),
       ["first"],
     );
@@ -340,7 +344,7 @@ describe("replay", () => {
 });
 
 describe("overrides", () => {
-  test("a per-call value forces the key present and reaches the computed field", () => {
+  test("a per-call value forces the key present and reaches the derived field", () => {
     const { T, Fabricator, User } = setup("partial-override-value");
 
     const built = new Fabricator(T.partial(User));
@@ -353,7 +357,7 @@ describe("overrides", () => {
     expect(results.some((result) => "name" in result)).toBe(true);
   });
 
-  test("a per-call `Omitted` drops the key while the computed field still reads it", () => {
+  test("a per-call `Omitted` drops the key while the derived field still reads it", () => {
     const a = setup("partial-override-omitted");
     const b = setup("partial-override-omitted");
 
@@ -369,8 +373,8 @@ describe("overrides", () => {
     }
   });
 
-  test("a per-call value forces a computed key present", () => {
-    const { T, Fabricator, User } = setup("partial-override-computed");
+  test("a per-call value forces a derived key present", () => {
+    const { T, Fabricator, User } = setup("partial-override-derived");
 
     const built = new Fabricator(T.partial(User));
 
@@ -460,7 +464,7 @@ describe("composition", () => {
     });
   });
 
-  test("`T.pick` of a partial result keeps a partial computed field's hidden inputs", () => {
+  test("`T.pick` of a partial result keeps a partial derived field's hidden inputs", () => {
     const { T, Fabricator, User } = setup("partial-pick");
 
     const picked = T.pick(T.partial(User), ["name"]);
@@ -484,7 +488,7 @@ describe("composition", () => {
     expect(results.some((result) => !("name" in result))).toBe(true);
   });
 
-  test("`.rebase` on an input flows through the partial computed field", () => {
+  test("`.rebase` on an input flows through the partial derived field", () => {
     const { T, Fabricator, User } = setup("partial-rebase");
 
     const built = new Fabricator(
@@ -498,18 +502,18 @@ describe("composition", () => {
     }
   });
 
-  test("a partial computed field cannot be placed outside `.refine`", () => {
-    const { T, User } = setup("partial-detached-compute");
+  test("a partial derived field cannot be placed outside `.derive`", () => {
+    const { T, User } = setup("partial-detached-derive");
 
     const partial = T.partial(User);
     const name = partial[Meta].definition.name;
 
     expect(() => T.object({ name } as any)).toThrow(
-      FabricatorError.ComputeOutsideRefineError,
+      FabricatorError.DerivedFieldOutsideDeriveError,
     );
     expect(() =>
       partial.extend(({ base }) => ({ other: base.name }) as any),
-    ).toThrow(FabricatorError.ComputeOutsideRefineError);
+    ).toThrow(FabricatorError.DerivedFieldOutsideDeriveError);
   });
 
   test("a partial field outside an object fabricates its value or `Omitted`", () => {
@@ -533,16 +537,18 @@ describe("enumeration", () => {
     const instance = initialize({ salt, clock: "derived" });
     const { T } = instance;
 
-    const source = T.object({ flag: T.boolean, fixed: T.always(1) }).refine(
-      ({ compute }) => ({
-        label: compute(T.string).as(({ fabricated }) => `${fabricated.flag}`),
+    const source = T.object({ flag: T.boolean, fixed: T.always(1) }).derive(
+      ({ derive }) => ({
+        label: derive(T.string)
+          .from(["flag"])
+          .as(({ flag }) => `${flag}`),
       }),
     );
 
     return { ...instance, schema: T.partial(source) };
   }
 
-  test("coverage reaches both outcomes of every key, the computed one included", () => {
+  test("coverage reaches both outcomes of every key, the derived one included", () => {
     const { coverage, schema: partial } = schema("partial-coverage");
 
     const results = [...coverage(partial)];
@@ -608,10 +614,10 @@ describe("recursion", () => {
           next: self,
         }),
         ["next"],
-      ).refine(({ compute }) => ({
-        linked: compute(T.boolean)
+      ).derive(({ derive }) => ({
+        linked: derive(T.boolean)
           .from(["next"])
-          .as(({ fabricated }) => "next" in fabricated),
+          .as((input) => "next" in input),
       })),
     ).whereby({ depth: { max: 3 } });
 
@@ -626,16 +632,16 @@ describe("recursion", () => {
     for (const result of sample(() => built.fabricate(), 50)) check(result, 0);
   });
 
-  test("a partial field over `self` that a computed field from before `T.partial` reads cannot decline", () => {
+  test("a partial field over `self` that a derived field from before `T.partial` reads cannot decline", () => {
     const { T } = initialize({ salt: "partial-recursive-read" });
 
     expect(() =>
       T.recursive((self) =>
         T.partial(
-          T.object({ next: self }).refine(({ compute }) => ({
-            linked: compute(T.boolean)
+          T.object({ next: self }).derive(({ derive }) => ({
+            linked: derive(T.boolean)
               .from(["next"])
-              .as(({ fabricated }) => fabricated.next !== undefined),
+              .as(({ next }) => next !== undefined),
           })),
           ["next"],
         ),

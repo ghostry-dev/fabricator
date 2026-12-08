@@ -11,16 +11,16 @@ function setup(salt: string) {
     id: T.number.integer.whereby({ min: 1, max: 100 }),
     first: T.string.whereby({ length: { min: 1, max: 8 } }),
     last: T.string.whereby({ length: { min: 1, max: 8 } }),
-  }).refine(({ compute }) => ({
-    name: compute(T.string)
+  }).derive(({ derive }) => ({
+    name: derive(T.string)
       .from(["first", "last"])
-      .as(({ fabricated }) => `${fabricated.first} ${fabricated.last}`),
+      .as(({ first, last }) => `${first} ${last}`),
   }));
 
   return { ...instance, User };
 }
 
-test("a partial schema converts with every property optional, a computed one through its source", () => {
+test("a partial schema converts with every property optional, a derived one through its source", () => {
   const { T, Fabricator, User } = setup("typebox-partial");
 
   const partial = T.partial(User);

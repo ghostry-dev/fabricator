@@ -70,13 +70,13 @@ const alwaysUndefined = T.always(undefined);
 const enumerated = T.enum.uniform(["a", undefined]);
 const chosen = T.choice.uniform([text, T.undefined]);
 const opaque = T.opaque((): Map<string, number> | undefined => undefined);
-const derived = T.derive({ to: undefinable, from: [T.boolean] }).as(
-  ([present]) => (present ? "x" : undefined),
-);
-const computed = T.object({ flag: T.boolean }).refine(({ compute }) => ({
-  label: compute(undefinable).as(({ fabricated }) =>
-    fabricated.flag ? "x" : undefined,
-  ),
+const computed = T.compute(undefinable)
+  .from([T.boolean])
+  .as(([present]) => (present ? "x" : undefined));
+const derived = T.object({ flag: T.boolean }).derive(({ derive }) => ({
+  label: derive(undefinable)
+    .from(["flag"])
+    .as(({ flag }) => (flag ? "x" : undefined)),
 }));
 
 export type OwnUndefinedAssertions = [
@@ -84,8 +84,8 @@ export type OwnUndefinedAssertions = [
   Expect<Equals<Fabricated<typeof enumerated>, "a" | undefined>>,
   Expect<Equals<Fabricated<typeof chosen>, string | undefined>>,
   Expect<Equals<Fabricated<typeof opaque>, Map<string, number> | undefined>>,
-  Expect<Equals<Fabricated<typeof derived>, string | undefined>>,
-  Expect<Equals<Fabricated<typeof computed>["label"], string | undefined>>,
+  Expect<Equals<Fabricated<typeof computed>, string | undefined>>,
+  Expect<Equals<Fabricated<typeof derived>["label"], string | undefined>>,
 ];
 
 /* -------------------------------------------------------------------------- */

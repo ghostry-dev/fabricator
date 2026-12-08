@@ -116,14 +116,14 @@ test("[Fixed] from .override() pins a field to a single instance, including an o
   expect("a" in omitResults[0]!).toBe(false);
 });
 
-test("a .refine()-computed field adds no axis, and still resolves correctly against each pinned instance", () => {
-  const { T, combinatorial } = initialize({ salt: "combinatorial-compute" });
+test("a derived field adds no axis, and still resolves correctly against each pinned instance", () => {
+  const { T, combinatorial } = initialize({ salt: "combinatorial-derive" });
 
-  const schema = T.object({ e: T.enum.uniform(["a", "b"]) }).refine(
-    ({ compute }) => ({
-      upper: compute(T.string).as(({ fabricated }) =>
-        fabricated.e.toUpperCase(),
-      ),
+  const schema = T.object({ e: T.enum.uniform(["a", "b"]) }).derive(
+    ({ derive }) => ({
+      upper: derive(T.string)
+        .from(["e"])
+        .as(({ e }) => e.toUpperCase()),
     }),
   );
 

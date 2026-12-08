@@ -127,14 +127,14 @@ const withTuple = toTypeBox(
     }),
   ),
 );
-const withDerive = toTypeBox(
-  T.derive({ to: T.string, from: [T.always("hello"), T.always("world")] }).as(
-    (parts) => parts.join(":"),
-  ),
+const withCompute = toTypeBox(
+  T.compute(T.string)
+    .from([T.always("hello"), T.always("world")])
+    .as((parts) => parts.join(":")),
 );
 
 /**
- * `always` and `object.compute` are the two kinds whose Schema shape used to be
+ * `always` and `object.derive` are the two kinds whose Schema shape used to be
  * declared inline in their `Schema.ts`, with no `Core` for the adapters to
  * match — so `ToTypeBox` matched their `Schema` types, which silently made
  * every builder method part of the match. Adding `.adapt(...)` to those
@@ -145,21 +145,25 @@ const withDerive = toTypeBox(
  * have caught it.
  */
 const builtAlways = toTypeBox(new Fabricator(T.always("x")));
-const builtComputed = toTypeBox(
+const builtDerived = toTypeBox(
   new Fabricator(
-    T.object({ id: T.always(1) }).refine(({ compute }) => ({
-      label: compute(T.string).as(() => "computed"),
+    T.object({ id: T.always(1) }).derive(({ derive }) => ({
+      label: derive(T.string)
+        .from([])
+        .as(() => "derived"),
     })),
   ),
 );
 /**
- * `derive`'s Schema requires `.adapt(...)`, so matching `Schema` instead of
+ * `compute`'s Schema requires `.adapt(...)`, so matching `Schema` instead of
  * `Core` would drop a built Fabricator to `TSchema` the same way `always`/
- * `object.compute` did. This is the assertion that would catch it.
+ * `object.derive` did. This is the assertion that would catch it.
  */
-const builtDerived = toTypeBox(
+const builtComputed = toTypeBox(
   new Fabricator(
-    T.derive({ to: T.number.integer, from: [T.always(1)] }).as(([n]) => n),
+    T.compute(T.number.integer)
+      .from([T.always(1)])
+      .as(([n]) => n),
   ),
 );
 
@@ -281,11 +285,11 @@ export type Assertions = [
     >
   >,
   /**
-   * A derive maps to `to`'s TypeBox shape, not a union of `from` — adapters
-   * reflect the result, the same standing as `object.compute`'s `source`.
+   * A compute maps to `to`'s TypeBox shape, not a union of `from` — adapters
+   * reflect the result, the same standing as `object.derive`'s `source`.
    */
-  Expect<Equals<typeof withDerive, TString>>,
-  Expect<Equals<typeof builtDerived, TInteger>>,
+  Expect<Equals<typeof withCompute, TString>>,
+  Expect<Equals<typeof builtComputed, TInteger>>,
   /**
    * An opaque value is whatever its producer returns, so there is nothing to
    * constrain — `TUnknown` is the honest mapping rather than a lossy guess.
@@ -355,7 +359,7 @@ export type Assertions = [
   Expect<Equals<typeof builtAlways, TLiteral<"x">>>,
   Expect<
     Equals<
-      typeof builtComputed,
+      typeof builtDerived,
       TObject<{ readonly id: TLiteral<1>; readonly label: TString }>
     >
   >,
@@ -502,9 +506,9 @@ test("a tuple field maps to a TypeBox tuple of its slots' own schemas", () => {
   ]);
 });
 
-test("a derive maps to the TypeBox shape of to", () => {
-  expect(withDerive.type).toBe("string");
-  expect(builtDerived.type).toBe("integer");
+test("a compute maps to the TypeBox shape of to", () => {
+  expect(withCompute.type).toBe("string");
+  expect(builtComputed.type).toBe("integer");
 });
 
 test("a recursive field maps to a $ref-based TypeBox schema", () => {

@@ -13,7 +13,7 @@ import {
 import type { AnySchema } from "../../Schema/Types.ts";
 import { Kind, Meta } from "../../Types.ts";
 import type { ShallowMerge } from "../../Utility/ShallowMerge.ts";
-import type { Computer } from "./compute/Registry.ts";
+import type { FieldDeriver } from "./derive/Registry.ts";
 import type {
   Core,
   Definition,
@@ -23,16 +23,16 @@ import type {
   Override,
   Rebase,
   Rebased,
-  Refinement,
+  Derivation,
 } from "./Types.ts";
 
-export type Refiner<
+export type Deriver<
   $Definition extends Definition,
-  $Refinement extends Refinement<$Definition>,
+  $Derivation extends Derivation<$Definition>,
 > = (params: {
   base: ObjectSchema<$Definition>;
-  compute: Computer<$Definition>;
-}) => $Refinement;
+  derive: FieldDeriver<$Definition>;
+}) => $Derivation;
 
 export interface Schema<
   $Definition extends Definition = Definition,
@@ -43,18 +43,18 @@ export interface Schema<
   >(
     extender: Extender<$Definition, $Extension>,
   ) => ObjectSchema<ShallowMerge<$Definition, $Extension>, $Adaptations>;
-  refine: <const $Refinement extends Refinement<$Definition>>(
-    refiner: Refiner<$Definition, $Refinement>,
-  ) => ObjectSchema<ShallowMerge<$Definition, $Refinement>, $Adaptations>;
+  derive: <const $Derivation extends Derivation<$Definition>>(
+    deriver: Deriver<$Definition, $Derivation>,
+  ) => ObjectSchema<ShallowMerge<$Definition, $Derivation>, $Adaptations>;
   override: (
     override: Override<$Definition>,
   ) => ObjectSchema<$Definition, $Adaptations>;
 
   /**
-   * Replace each named field's original version — the one every `.refine()`
+   * Replace each named field's original version — the one every `.derive()`
    * since read, or replaced from — with the given schema: a reverse override.
    * `.override()` and `.extend()` reach only a field's current version, so this
-   * is how a finished schema's computed field gets a different input. See
+   * is how a finished schema's derived field gets a different input. See
    * `Registry.ts`'s `rebase`.
    */
   rebase: <const $Rebase extends Definition & Rebase<$Definition, $Rebase>>(
@@ -64,7 +64,7 @@ export interface Schema<
   /**
    * Layer an opaque production on this schema's existing `[Meta]` — carrying
    * `definition`/`stages` forward, not discarding them, so
-   * `extend`/`refine`/`override` keep working (they drop the custom producer
+   * `extend`/`derive`/`override` keep working (they drop the custom producer
    * again, falling back to definition-based fabrication) and a later `.as(...)`
    * (or future validation of `produce`) still has the definition to check
    * against.
@@ -87,7 +87,7 @@ export interface Schema<
   /**
    * Override what this schema maps to in one or more external schema libraries
    * — see `string/Schema.ts`'s `adapt` for the full contract. Carried through
-   * `extend`/`refine`/`override`, which all reduce to a fresh `make(...)`
+   * `extend`/`derive`/`override`, which all reduce to a fresh `make(...)`
    * (`Registry.ts`) over this same schema.
    */
   adapt: <
@@ -116,7 +116,7 @@ export type ObjectSchema<
 
 /**
  * Unlike every other kind, `adapt` is _not_ added here but by `Registry.ts`'s
- * `make` alongside `extend`/`refine`/`override`: those three rebuild from
+ * `make` alongside `extend`/`derive`/`override`: those three rebuild from
  * `stages` rather than deriving from this object, so the adaptation map has to
  * be threaded through `make` itself or chaining one of them would drop it (see
  * `make`'s `adapt`). `as` and `satisfies` are the methods this factory

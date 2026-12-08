@@ -8,13 +8,13 @@ import type { Fabricated } from "./Types.ts";
  * failed — including a nested `T.object({ product: inner.satisfies<P>() })`,
  * where the error lands on `inner` rather than the outer object.
  *
- * `$Produced` is each kind's own `Fabricated<…>` (or `Resolved<…>` for `derive`
- * / `object.compute`, which have no `Fabricated` alias). A shared schema-level
- * `Fabricated<this>` form errors in the same place but reports `"schema
- * produces": any`, which is why each kind still names its own produced type.
- * The check is wrapped in a 1-tuple so it does not distribute over unions: a
- * bare `$Produced extends $Target ? unknown : Error` on `"x" | null` becomes
- * `unknown | Error`, which is `unknown`, and
+ * `$Produced` is each kind's own `Fabricated<…>` (or `Resolved<…>` for
+ * `compute` / `object.derive`, which have no `Fabricated` alias). A shared
+ * schema-level `Fabricated<this>` form errors in the same place but reports
+ * `"schema produces": any`, which is why each kind still names its own produced
+ * type. The check is wrapped in a 1-tuple so it does not distribute over
+ * unions: a bare `$Produced extends $Target ? unknown : Error` on `"x" | null`
+ * becomes `unknown | Error`, which is `unknown`, and
  * `T.nullable(…).satisfies<string>()` would pass. Other signatures that were
  * considered, and why they are not this:
  *

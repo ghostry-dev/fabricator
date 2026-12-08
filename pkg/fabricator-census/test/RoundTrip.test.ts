@@ -64,15 +64,14 @@ beforeAll(() => {
       T.string.whereby({ length: 8, composition: { lowercase: 1 } }),
       T.boolean,
     ).whereby({ size: { max: 3 } }),
-    born: T.derive({
-      to: T.string,
-      from: [
+    born: T.compute(T.string)
+      .from([
         T.date.whereby({
           min: new Date("1950-01-01"),
           max: new Date("2005-01-01"),
         }),
-      ],
-    }).as(([d]) => d.toISOString()),
+      ])
+      .as(([d]) => d.toISOString()),
   });
   const built = new Fabricator(schema);
   const rows = Array.from({ length: COUNT }, () => built.fabricate());
@@ -186,9 +185,9 @@ test("a record with drawn keys comes back as a T.record", () => {
   });
 });
 
-test("an ISO string derived from a date comes back as a derive", () => {
+test("an ISO string derived from a date comes back as a compute", () => {
   const born = field("born");
-  if (born.kind !== "derive") throw new Error(born.kind);
+  if (born.kind !== "compute") throw new Error(born.kind);
   expect(born.resolve).toBe("isoDateTime");
   expect(born.from.whereby.distribution).toEqual({ kind: "uniform" });
   expect(Date.parse(born.from.whereby.min)).toBeGreaterThanOrEqual(
@@ -214,7 +213,7 @@ test("each bounded suggestion builds with the .admits it renders, stating no lim
   if (name.kind !== "string") throw new Error(name.kind);
   if (tags.kind !== "array") throw new Error(tags.kind);
   if (prefs.kind !== "record") throw new Error(prefs.kind);
-  if (born.kind !== "derive") throw new Error(born.kind);
+  if (born.kind !== "compute") throw new Error(born.kind);
 
   const count = (ends: SuggestedEnds<number>) => ({
     min: ends.min ?? 0,

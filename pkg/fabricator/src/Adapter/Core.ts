@@ -60,7 +60,7 @@ export function withAdaptations<
 /**
  * {@link withAdaptations} at the map level, for a kind that keeps its
  * adaptations beside its schema rather than on it — `object`, whose
- * `extend`/`refine`/`override` each rebuild the schema from scratch, so
+ * `extend`/`derive`/`override` each rebuild the schema from scratch, so
  * `Registry.ts`'s `make` has to thread the map through explicitly (see its
  * `adapt`).
  *

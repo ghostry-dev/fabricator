@@ -1,240 +1,400 @@
 import { expect, test } from "./index.ts";
 import { FabricatorError, initialize } from "@ghostry/fabricator";
-import { Children } from "@ghostry/fabricator/internal";
+import { Meta } from "@ghostry/fabricator/internal";
 
-test("joining fabricated parts produces the derived value", () => {
-  const { T, Fabricator } = initialize({ salt: "derive-join" });
+test("a derived field's resolver returning a value matching its source's kind fabricates normally", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-valid" });
 
-  const built = new Fabricator(
-    T.derive({
-      to: T.string,
-      from: [T.always("hello"), T.string.as(() => "world")],
-    }).as((parts) => parts.join(":")),
-  );
+  const schema = T.object({ createdAt: T.date }).derive(({ derive }) => ({
+    day: derive(T.date)
+      .from(["createdAt"])
+      .as(({ createdAt }) => createdAt),
+  }));
 
-  expect(built.fabricate()).toBe("hello:world");
+  const result = new Fabricator(schema).fabricate();
+
+  expect(result.day).toEqual(result.createdAt);
 });
 
-test("mixed from kinds flow into a template string", () => {
-  const { T, Fabricator } = initialize({ salt: "derive-mixed" });
+test("a derived field's resolver returning a value that violates its source's declared kind throws at fabricate() time", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-invalid" });
 
-  const built = new Fabricator(
-    T.derive({
-      to: T.string,
-      from: [T.always("n"), T.number.integer.whereby({ min: 1, max: 3 })],
-    }).as(([label, n]) => `${label}:${n}`),
-  );
+  const schema = T.object({ createdAt: T.date }).derive(({ derive }) => ({
+    // A bug: declares a `date` source but the resolver actually returns a
+    // string — TS's `Resolved<$Source>` would normally catch this at the
+    // call site, but the cast bypasses it, so this must be caught at
+    // runtime instead.
+    day: derive(T.date)
+      .from([])
+      .as(() => "not-a-date" as unknown as Date),
+  }));
 
-  const result = built.fabricate();
-  expect(result).toMatch(/^n:[123]$/);
+  expect(() => new Fabricator(schema).fabricate()).toThrow();
 });
 
-test("a derive nested in an object fabricates as a field", () => {
-  const { T, Fabricator } = initialize({ salt: "derive-in-object" });
+test("a `.from` resolver is handed only the fields it names", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-from" });
 
-  const built = new Fabricator(
-    T.object({
-      sku: T.derive({
-        to: T.string,
-        from: [T.always("SKU"), T.number.integer.whereby({ min: 1, max: 9 })],
-      }).as(([prefix, n]) => `${prefix}-${n}`),
-    }),
-  );
-
-  expect(built.fabricate().sku).toMatch(/^SKU-[1-9]$/);
-});
-
-test("a derive nested in an array fabricates independently per element", () => {
-  const { T, Fabricator } = initialize({ salt: "derive-in-array" });
-
-  const built = new Fabricator(
-    T.array(
-      T.derive({ to: T.string, from: [T.always("x"), T.number] }).as(
-        ([prefix, n]) => `${prefix}:${n}`,
-      ),
-    ).whereby({ length: { min: 20, max: 30 } }),
-  );
-
-  const results = built.fabricate();
-  const suffixes = new Set(results.map((r) => r.slice("x:".length)));
-
-  expect(results.every((r) => r.startsWith("x:"))).toBe(true);
-  expect(suffixes.size).toBeGreaterThan(1);
-});
-
-test("the same salt reproduces the identical derive, including a random draw inside resolve", () => {
-  const build = () => {
-    const { T, Fabricator } = initialize({
-      salt: "derive-repro",
-      clock: "derived",
-    });
-    return new Fabricator(
-      T.derive({ to: T.number, from: [T.number] }).as(
-        ([n], { random }) => n + random.next(),
-      ),
-    ).fabricate();
-  };
-
-  expect(build()).toBe(build());
-});
-
-test("a resolver returning a value that violates its to schema throws DeriveResultMismatchError", () => {
-  const { T, Fabricator } = initialize({ salt: "derive-mismatch" });
-
-  const schema = T.derive({ to: T.string, from: [T.always("hello")] }).as(
-    () => 1 as unknown as string,
-  );
-
-  expect(() => new Fabricator(schema).fabricate()).toThrow(
-    FabricatorError.DeriveResultMismatchError,
-  );
-});
-
-test("to may be a bare builder or a configured schema", () => {
-  const { T, Fabricator } = initialize({ salt: "derive-to-shapes" });
-
-  const fromBuilder = new Fabricator(
-    T.derive({ to: T.string, from: [T.always("x")] }).as(([value]) => value),
-  );
-
-  const fromSchema = new Fabricator(
-    T.derive({
-      to: T.string.whereby({ length: { max: 5 } }),
-      from: [T.always("y")],
-    }).as(([value]) => value),
-  );
-
-  expect(fromBuilder.fabricate()).toBe("x");
-  expect(fromSchema.fabricate()).toBe("y");
-});
-
-test(".adapt(...) is additive to fabrication", () => {
-  const { T, Fabricator } = initialize({ salt: "derive-adapt" });
-
-  const adapter = { key: "test/dummy" as const, convert: () => "ok" };
-
-  const schema = T.derive({ to: T.string, from: [T.always("hello")] })
-    .as(([value]) => value)
-    .adapt(adapter, () => "ok");
-
-  expect(new Fabricator(schema).fabricate()).toBe("hello");
-});
-
-test("a derive inside T.recursive whose from contains self terminates", () => {
-  const { T, Fabricator } = initialize({ salt: "derive-recursive" });
-
-  const Tree = T.recursive((self) =>
-    T.object({
-      size: T.derive({
-        to: T.number,
-        from: [T.array(self).whereby({ length: { max: 2 } })],
-      }).as(([children]) => children.length),
-    }),
-  ).whereby({ depth: { max: 2 } });
-
-  const built = new Fabricator(Tree);
-  for (let i = 0; i < 20; i++) {
-    const node = built.fabricate();
-    expect(typeof node.size).toBe("number");
-    expect(node.size).toBeGreaterThanOrEqual(0);
-    expect(node.size).toBeLessThanOrEqual(2);
-  }
-});
-
-test("a built derive carries [Children] for each from slot", () => {
-  const { T, Fabricator } = initialize({ salt: "derive-children" });
-
-  const built = new Fabricator(
-    T.derive({ to: T.string, from: [T.always("hello"), T.always("world")] }).as(
-      (parts) => parts.join(":"),
-    ),
-  );
-
-  expect(built[Children]).toHaveLength(2);
-});
-
-test("overriding a derive field checks the value against its to kind", () => {
-  const { T } = initialize({ salt: "derive-override" });
-
-  const derived = T.derive({ to: T.string, from: [T.always("a")] }).as(
-    ([value]) => value,
-  );
-  const schema = T.object({ sku: derived, maybe: T.nullable(derived) });
-
-  expect(() => schema.override({ sku: 1 as unknown as string })).toThrow(
-    FabricatorError.InvalidOverrideValueError,
-  );
-  expect(() => schema.override({ maybe: 1 as unknown as string })).toThrow(
-    FabricatorError.InvalidOverrideValueError,
-  );
-  expect(schema.override({ sku: "b", maybe: null })).toBeDefined();
-});
-
-test("a to that is itself a derive checks against that derive's to kind", () => {
-  const { T, Fabricator } = initialize({ salt: "derive-nested-to" });
-
-  const inner = T.derive({ to: T.string, from: [T.always("a")] }).as(
-    ([value]) => value,
-  );
-  const schema = T.derive({ to: inner, from: [T.always(1)] }).as(
-    ([n]) => n as unknown as string,
-  );
-
-  expect(() => new Fabricator(schema).fabricate()).toThrow(
-    FabricatorError.DeriveResultMismatchError,
-  );
-});
-
-test("combinatorial enumerates every enumerable from slot through resolve", () => {
-  const { T, combinatorial } = initialize({ salt: "derive-combinatorial" });
-
-  const results = [
-    ...combinatorial(
-      T.derive({
-        to: T.string,
-        from: [T.enum.uniform(["a", "b", "c"]), T.boolean],
-      }).as(([letter, flag]) => `${letter}:${flag}`),
-    ),
-  ];
-
-  expect(new Set(results)).toEqual(
-    new Set(["a:true", "a:false", "b:true", "b:false", "c:true", "c:false"]),
-  );
-});
-
-test("coverage reaches every option of a from slot, including inside an object", () => {
-  const { T, coverage } = initialize({ salt: "derive-coverage" });
-
-  const results = [
-    ...coverage(
-      T.object({
-        label: T.derive({ to: T.string, from: [T.boolean] }).as(([flag]) =>
-          String(flag),
-        ),
+  let seen: string[] = [];
+  const schema = T.object({
+    first: T.always("Ada"),
+    last: T.always("Lovelace"),
+    email: T.always("ada@example.com"),
+  }).derive(({ derive }) => ({
+    name: derive(T.string)
+      .from(["first", "last"])
+      .as((input) => {
+        seen = Object.keys(input);
+        return `${input.first} ${input.last}`;
       }),
-    ),
-  ];
+  }));
 
-  expect(new Set(results.map((r) => r.label))).toEqual(
-    new Set(["true", "false"]),
+  const result = new Fabricator(schema).fabricate();
+
+  expect(result.name).toBe("Ada Lovelace");
+  expect(seen).toEqual(["first", "last"]);
+});
+
+test("an omitted `.from` dependency is absent, not `undefined`", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-from-omitted" });
+
+  const schema = T.object({
+    nickname: T.omittable(T.always("Ace")).weighted({ value: 0 }),
+  }).derive(({ derive }) => ({
+    hasNickname: derive(T.boolean)
+      .from(["nickname"])
+      .as((input) => "nickname" in input),
+  }));
+
+  expect(new Fabricator(schema).fabricate().hasNickname).toBe(false);
+});
+
+test("a `.from` key outside the `.derive()` stage's base throws", () => {
+  const { T } = initialize({ salt: "derive-from-unknown" });
+
+  const base = T.object({ a: T.always(1) });
+
+  expect(() =>
+    base.derive(({ derive }) => ({
+      b: derive(T.number)
+        .from(["nope"] as any)
+        .as(() => 2),
+    })),
+  ).toThrow(
+    expect.objectContaining({
+      name: "@ghostry/fabricator:UnknownFieldError",
+      field: "nope",
+      available: ["a"],
+      operation: "derive from",
+    }),
   );
 });
 
-test("a to containing self does not make a recursive body unterminable", () => {
-  const { T, Fabricator } = initialize({ salt: "derive-recursive-to" });
+test("derived fields resolve in stage order, each after the ones it reads", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-order" });
 
-  const Tree = T.recursive((self) =>
-    T.object({
-      children: T.array(self).whereby({ length: { max: 2 } }),
-      echo: T.derive({
-        to: T.array(self).whereby({ length: { max: 1 } }),
-        from: [],
-      }).as(() => []),
+  const staged = T.object({ a: T.always(1) })
+    .derive(({ derive }) => ({
+      b: derive(T.number)
+        .from(["a"])
+        .as(({ a }) => a + 1),
+    }))
+    .derive(({ derive }) => ({
+      c: derive(T.number)
+        .from(["b"])
+        .as(({ b }) => b + 1),
+    }));
+
+  expect(new Fabricator(staged).fabricate()).toEqual({ a: 1, b: 2, c: 3 });
+});
+
+test("a later `.derive()` replacing a field an earlier derived field reads leaves that reader on the original", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-stages" });
+
+  const schema = T.object({ y: T.always(1) })
+    .derive(({ derive }) => ({
+      x: derive(T.number)
+        .from(["y"])
+        .as(({ y }) => y + 1),
+    }))
+    /** Reads `x`, which read the original `y`: no cycle. */
+    .derive(({ derive }) => ({
+      y: derive(T.number)
+        .from(["x"])
+        .as(({ x }) => x * 10),
+    }));
+
+  expect(new Fabricator(schema).fabricate()).toEqual({ y: 20, x: 2 });
+});
+
+test("a fixed derived field reads nothing", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-fixed" });
+
+  const schema = T.object({ y: T.always(1) })
+    .derive(({ derive }) => ({
+      x: derive(T.number)
+        .from(["y"])
+        .as(({ y }) => y),
+    }))
+    .override({ x: 5 })
+    .derive(({ derive }) => ({
+      y: derive(T.number)
+        .from(["x"])
+        .as(({ x }) => x * 2),
+    }));
+
+  expect(new Fabricator(schema).fabricate()).toEqual({ y: 10, x: 5 });
+});
+
+test("a derived field cannot be placed by `T.object` or `.extend`", () => {
+  const { T } = initialize({ salt: "derive-outside-derive" });
+
+  const staged = T.object({ a: T.always(1) }).derive(({ derive }) => ({
+    b: derive(T.number)
+      .from(["a"])
+      .as(({ a }) => a + 1),
+  }));
+  const b = staged[Meta].definition.b;
+
+  expect(() => T.object({ b } as any)).toThrow(
+    expect.objectContaining({
+      name: "@ghostry/fabricator:DerivedFieldOutsideDeriveError",
+      field: "b",
+      operation: "object",
     }),
-  ).whereby({ depth: { max: 2 } });
+  );
+  expect(() => staged.extend(({ base }) => ({ alias: base.b }) as any)).toThrow(
+    expect.objectContaining({
+      name: "@ghostry/fabricator:DerivedFieldOutsideDeriveError",
+      field: "alias",
+      operation: "extend",
+    }),
+  );
+});
 
-  const built = new Fabricator(Tree);
-  for (let i = 0; i < 10; i++) {
-    expect(built.fabricate().echo).toEqual([]);
+test("a derived field anywhere but an object's own field throws when built", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-detached" });
+
+  const staged = T.object({ a: T.always(1) }).derive(({ derive }) => ({
+    b: derive(T.number)
+      .from(["a"])
+      .as(({ a }) => a + 1),
+  }));
+  const b = staged[Meta].definition.b;
+
+  expect(
+    () => new Fabricator(T.array(b as any).whereby({ length: 1 })),
+  ).toThrow(FabricatorError.DetachedDerivedFieldError);
+});
+
+test("`.extend` replacing a field a derived field reads changes what it reads", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-extend" });
+
+  /** `T.enum`, so `"grace"` fits the type `greeting` reads `name` as. */
+  const schema = T.object({ name: T.enum.uniform(["ada", "grace"]) })
+    .derive(({ derive }) => ({
+      greeting: derive(T.string)
+        .from(["name"])
+        .as(({ name }) => `hi ${name}`),
+    }))
+    .extend(() => ({ name: T.always("grace") }));
+
+  expect(new Fabricator(schema).fabricate()).toEqual({
+    name: "grace",
+    greeting: "hi grace",
+  });
+});
+
+test("`.extend` after a `.derive()` replaced a field changes only its current version", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-extend-stages" });
+
+  const schema = T.object({ name: T.always("ada") })
+    .derive(({ derive }) => ({
+      greeting: derive(T.string)
+        .from(["name"])
+        .as(({ name }) => `hi ${name}`),
+    }))
+    .derive(({ derive }) => ({
+      name: derive(T.string)
+        .from(["name"])
+        .as(({ name }) => name.toUpperCase()),
+    }))
+    .derive(({ derive }) => ({
+      shout: derive(T.string)
+        .from(["name"])
+        .as(({ name }) => `${name}!`),
+    }))
+    .extend(() => ({ name: T.always("GRACE") }));
+
+  expect(new Fabricator(schema).fabricate()).toEqual({
+    name: "GRACE",
+    greeting: "hi ada",
+    shout: "GRACE!",
+  });
+});
+test("a derived field replacing its own key reads that field's original draw", () => {
+  /** `"derived"`, so the two instances share a clock as well as a salt. */
+  const plain = initialize({ salt: "derive-replace", clock: "derived" });
+  const deriving = initialize({ salt: "derive-replace", clock: "derived" });
+
+  const shape = (T: typeof plain.T) =>
+    T.object({
+      name: T.enum.uniform(["ada", "grace", "edsger"]),
+      age: T.number.integer.whereby({ min: 0, max: 99 }),
+    });
+
+  const schema = shape(deriving.T).derive(({ derive }) => ({
+    name: derive(deriving.T.string)
+      .from(["name"])
+      .as(({ name }) => name.toUpperCase()),
+  }));
+
+  const before = new plain.Fabricator(shape(plain.T));
+  const after = new deriving.Fabricator(schema);
+
+  for (let i = 0; i < 20; i++) {
+    const original = before.fabricate();
+    expect(after.fabricate()).toEqual({
+      name: original.name.toUpperCase(),
+      age: original.age,
+    });
   }
+});
+
+test("a `.from` naming its own replaced key is handed only the original", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-replace-from" });
+
+  let seen: unknown;
+  const schema = T.object({ name: T.always("ada"), age: T.always(36) }).derive(
+    ({ derive }) => ({
+      name: derive(T.string)
+        .from(["name"])
+        .as((input) => {
+          seen = input;
+          return input.name.toUpperCase();
+        }),
+    }),
+  );
+
+  expect(new Fabricator(schema).fabricate()).toEqual({ name: "ADA", age: 36 });
+  expect(seen).toEqual({ name: "ada" });
+});
+
+test("a key replaced twice hands the second resolver the first one's value", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-replace-twice" });
+
+  const schema = T.object({ name: T.always("ada") })
+    .derive(({ derive }) => ({
+      name: derive(T.string)
+        .from(["name"])
+        .as(({ name }) => name.toUpperCase()),
+    }))
+    .derive(({ derive }) => ({
+      name: derive(T.string)
+        .from(["name"])
+        .as(({ name }) => `${name}!`),
+    }));
+
+  expect(new Fabricator(schema).fabricate()).toEqual({ name: "ADA!" });
+});
+
+test("replacing an overridden field reads the overridden value", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-replace-fixed" });
+
+  const schema = T.object({ name: T.enum.uniform(["ada", "grace"]) })
+    .override({ name: "grace" })
+    .derive(({ derive }) => ({
+      name: derive(T.string)
+        .from(["name"])
+        .as(({ name }) => name.toUpperCase()),
+    }));
+
+  expect(new Fabricator(schema).fabricate()).toEqual({ name: "GRACE" });
+});
+
+test("replacing an omitted field leaves its key absent from the resolver's input", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-replace-omitted" });
+
+  const schema = T.object({
+    nickname: T.omittable(T.always("Ace")).weighted({ value: 0 }),
+  }).derive(({ derive }) => ({
+    nickname: derive(T.string)
+      .from(["nickname"])
+      .as((input) => ("nickname" in input ? "present" : "absent")),
+  }));
+
+  expect(new Fabricator(schema).fabricate()).toEqual({ nickname: "absent" });
+});
+
+test("a `.derive()` replacing a key leaves earlier readers on the original and later ones on the new value", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-replace-readers" });
+
+  const schema = T.object({ name: T.always("ada") })
+    .derive(({ derive }) => ({
+      greeting: derive(T.string)
+        .from(["name"])
+        .as(({ name }) => `hi ${name}`),
+    }))
+    /**
+     * Reads `greeting` too: `greeting` read the original `name`, so that is no
+     * cycle.
+     */
+    .derive(({ derive }) => ({
+      name: derive(T.string)
+        .from(["name", "greeting"])
+        .as(({ name, greeting }) => `${name.toUpperCase()} (${greeting})`),
+    }))
+    .derive(({ derive }) => ({
+      shout: derive(T.string)
+        .from(["name"])
+        .as(({ name }) => `${name}!`),
+    }));
+
+  expect(new Fabricator(schema).fabricate()).toEqual({
+    name: "ADA (hi ada)",
+    greeting: "hi ada",
+    shout: "ADA (hi ada)!",
+  });
+});
+test("`T.pick`/`T.omit` keep a replaced field's original fabricated", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-replace-subset" });
+
+  const schema = T.object({ name: T.always("ada"), age: T.always(36) })
+    .derive(({ derive }) => ({
+      name: derive(T.string)
+        .from(["name"])
+        .as(({ name }) => name.toUpperCase()),
+    }))
+    .derive(({ derive }) => ({
+      greeting: derive(T.string)
+        .from(["name"])
+        .as(({ name }) => `hi ${name}`),
+    }));
+
+  expect(new Fabricator(T.omit(schema, ["age"])).fabricate()).toEqual({
+    name: "ADA",
+    greeting: "hi ADA",
+  });
+  expect(new Fabricator(T.pick(schema, ["greeting"])).fabricate()).toEqual({
+    greeting: "hi ADA",
+  });
+});
+
+test("a per-call override of a replaced key skips its resolver", () => {
+  const { T, Fabricator } = initialize({ salt: "derive-replace-override" });
+
+  let calls = 0;
+  const schema = T.object({ name: T.always("ada") }).derive(({ derive }) => ({
+    name: derive(T.string)
+      .from(["name"])
+      .as(({ name }) => {
+        calls++;
+        return name.toUpperCase();
+      }),
+  }));
+
+  expect(new Fabricator(schema).fabricate({ name: "bob" })).toEqual({
+    name: "bob",
+  });
+  expect(calls).toBe(0);
 });

@@ -7,7 +7,7 @@ import type { Equals, Expect } from "@ghostry/harness";
  * Fabricator(schema).fabricate()` is, for the kinds whose value type is easiest
  * to lose: an object, ones that may produce `undefined` (checked under both
  * `exactOptionalPropertyTypes` settings, see `tsconfig.inexact.json`), a
- * derive, and a recursive tree.
+ * compute, and a recursive tree.
  */
 
 const { T, Fabricator, fabricate } = initialize({ salt: "fabricate-types" });
@@ -18,9 +18,9 @@ const Obj = T.object({
   c: T.optional(T.enum.uniform(["x", "y"])),
 });
 const Undefinable = T.undefinable(T.number);
-const Derived = T.derive({ to: T.number, from: [T.number, T.number] }).as(
-  ([a, b]) => a + b,
-);
+const Computed = T.compute(T.number)
+  .from([T.number, T.number])
+  .as(([a, b]) => a + b);
 const Tree = T.recursive((self) =>
   T.object({
     value: T.number,
@@ -31,7 +31,7 @@ const Tree = T.recursive((self) =>
 const obj = fabricate(Obj);
 const undefinable = fabricate(Undefinable);
 const undefinedValue = fabricate(T.undefined);
-const derived = fabricate(Derived);
+const computed = fabricate(Computed);
 const tree = fabricate(Tree);
 
 type Built<$Schema> = $Schema extends { fabricate: () => infer $T }
@@ -43,14 +43,14 @@ export type Assertions = [
   Expect<Equals<typeof undefinable, Built<typeof builtUndefinable>>>,
   Expect<Equals<typeof undefinable, number | undefined>>,
   Expect<Equals<typeof undefinedValue, undefined>>,
-  Expect<Equals<typeof derived, Built<typeof builtDerived>>>,
-  Expect<Equals<typeof derived, number>>,
+  Expect<Equals<typeof computed, Built<typeof builtComputed>>>,
+  Expect<Equals<typeof computed, number>>,
   Expect<Equals<typeof tree, Built<typeof builtTree>>>,
 ];
 
 const builtObj = new Fabricator(Obj);
 const builtUndefinable = new Fabricator(Undefinable);
-const builtDerived = new Fabricator(Derived);
+const builtComputed = new Fabricator(Computed);
 const builtTree = new Fabricator(Tree);
 
 test("compiles", () => {

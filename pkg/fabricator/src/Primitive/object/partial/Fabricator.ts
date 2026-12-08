@@ -38,7 +38,7 @@ export type PartialFabricator<
   /**
    * The presence roll alone, never touching `[Children]`.
    * `object/Fabricator.ts` calls this and fabricates `[Children]` itself,
-   * because a compute field may read this version's value whether or not the
+   * because a derived field may read this version's value whether or not the
    * key is emitted.
    */
   present: () => boolean;

@@ -291,28 +291,28 @@ export function Constructor(
         );
         return Primitive.tuple.Fabricator({ ...common, schema: s }, elements);
       }
-      case "derive": {
+      case "compute": {
         /**
          * `from` slots are dispatched independently, same as `tuple` — each on
          * its own path-keyed stream, extended by `"from"` then the slot index
          * so they cannot collide with each other or with this node's own stream
          * (`resolve` draws from `toStreamFromTrace` on this node's trace). `to`
          * is not dispatched: it names the result's kind only, the same standing
-         * as `object.compute`'s `source`.
+         * as `object.derive`'s `source`.
          */
-        const s = schema as Primitive.derive.Schema;
+        const s = schema as Primitive.compute.Schema;
         const from = s[Meta].from.map((item, i) =>
           make(item, [...path, "from", i.toString(10)], context),
         );
-        return Primitive.derive.Fabricator({ ...common, schema: s }, from);
+        return Primitive.compute.Fabricator({ ...common, schema: s }, from);
       }
       /**
-       * Only an `object`'s stage entries are compute fields, and those are
+       * Only an `object`'s stage entries are derived fields, and those are
        * built by `buildField`. Anywhere else (an array element, a tuple slot, a
        * replay from a field's trace) has no sibling fields to resolve against.
        */
-      case "object.compute":
-        throw new FabricatorError.DetachedComputeError();
+      case "object.derive":
+        throw new FabricatorError.DetachedDerivedFieldError();
       case "object.omittable": {
         const s = schema as Primitive.object.omittable.Schema;
         const inner = make(
@@ -343,7 +343,7 @@ export function Constructor(
        * it; the two traces differ by `kind`, and by `toRollPath` when this
        * wrapper is stacked on another. Outside an object there is no emission
        * to decide, so this fabricates like `object.omittable`, and a wrapped
-       * compute field throws `DetachedComputeError` here.
+       * derived field throws `DetachedDerivedFieldError` here.
        */
       case "object.partial": {
         const s = schema as Primitive.object.partial.Schema;
@@ -368,7 +368,7 @@ export function Constructor(
          * key]`: a hidden field is dispatched exactly as it would be visibly,
          * so `T.pick`/`T.omit` leave every remaining field on the stream it had
          * in the source. Every version of a key shares that path. Only a
-         * `.refine()` adds a second version, and it is a compute field, which
+         * `.derive()` adds a second version, and it is a derived field, which
          * draws nothing, so each earlier version keeps its stream too.
          */
         const stages = s[Meta].stages.map((stage) => {
@@ -386,7 +386,7 @@ export function Constructor(
 
         /**
          * `Primitive.object.rehydrate(s)`, not the bare `s`: `toSchema` (above)
-         * has already dropped `extend`/`refine` from `s`, but the Fabricator
+         * has already dropped `extend`/`derive` from `s`, but the Fabricator
          * this produces still needs a real, composable Schema for its own
          * `.schema` — rebuilt here from `s[Meta].stages`, the only place left
          * that still has them.
@@ -407,9 +407,9 @@ export function Constructor(
   }
 
   /**
-   * One `object` stage entry (`object/Stages.ts`), built at `path`. A compute
+   * One `object` stage entry (`object/Stages.ts`), built at `path`. A derived
    * entry is built here directly, the one place it may be: `make`'s own
-   * `"object.compute"` case rejects it everywhere else.
+   * `"object.derive"` case rejects it everywhere else.
    *
    * A `[Fixed]` entry is still dispatched, and only its `fabricate` is replaced
    * with the fixed value. Path keying means the dispatch can't shift any
@@ -427,11 +427,11 @@ export function Constructor(
 
     /**
      * The wrapped entry goes through `buildField` itself, at this same
-     * `fieldPath`, so a wrapped compute field and a wrapped `[Fixed]` one build
+     * `fieldPath`, so a wrapped derived field and a wrapped `[Fixed]` one build
      * as they did unwrapped, on the stream they had in the source object. A
      * `[Fixed]` on the wrapper (`.override()` on a `T.partial` result) fixes
      * presence along with the value: a value is always emitted and is what any
-     * compute field reading this version reads — re-kinded off `object.compute`
+     * derived field reading this version reads — re-kinded off `object.derive`
      * like the branch below, so `object/Fabricator.ts` draws it in phase 1 —
      * while `Omitted` is never emitted and leaves the wrapped entry to
      * fabricate for its readers.
@@ -474,7 +474,7 @@ export function Constructor(
         fabricate: () => value,
         [Children]: {
           ...inner,
-          [Kind]: Primitive.object.compute.isObjectComputeSchema(definition)
+          [Kind]: Primitive.object.derive.isObjectDeriveSchema(definition)
             ? definition[Meta].source[Kind]
             : inner[Kind],
           fabricate: () => value,
@@ -483,10 +483,10 @@ export function Constructor(
       return fixed;
     }
 
-    if (Primitive.object.compute.isObjectComputeSchema(fieldSchema)) {
-      const built = Primitive.object.compute.Fabricator({
+    if (Primitive.object.derive.isObjectDeriveSchema(fieldSchema)) {
+      const built = Primitive.object.derive.Fabricator({
         algorithm: context.algorithm,
-        trace: context.toTrace(fieldPath, "object.compute"),
+        trace: context.toTrace(fieldPath, "object.derive"),
         exhaustion: context.exhaustion,
         schema: fieldSchema,
       });
@@ -494,11 +494,11 @@ export function Constructor(
       if (!(Fixed in fieldSchema)) return built;
 
       /**
-       * Reassigning `[Kind]` off "object.compute" keeps this field out of
-       * `object/Fabricator.ts`'s phase-2 deferral — an overridden compute field
+       * Reassigning `[Kind]` off "object.derive" keeps this field out of
+       * `object/Fabricator.ts`'s phase-2 deferral — an overridden derived field
        * resolves immediately in phase 1, exactly like an ordinary field.
-       * `[Meta]` is left as the compute shape; nothing reads it off of a built
-       * field.
+       * `[Meta]` is left as the derived field's; nothing reads it off of a
+       * built field.
        */
       const value = fieldSchema[Fixed];
       return {

@@ -8,8 +8,8 @@ import { type PlainObject } from "../../Utility/Types.ts";
 import { isNullableSchema } from "../nullable/Schema.ts";
 import { isNullishSchema } from "../nullish/Schema.ts";
 import { isUndefinableSchema } from "../undefinable/Schema.ts";
-import { default as computer } from "./compute/index.ts";
-import { isObjectComputeSchema } from "./compute/Schema.ts";
+import { default as fieldDeriver } from "./derive/index.ts";
+import { isObjectDeriveSchema } from "./derive/Schema.ts";
 import { isObjectOmittableSchema } from "./omittable/Schema.ts";
 import { isObjectOptionalSchema } from "./optional/Schema.ts";
 import {
@@ -44,8 +44,8 @@ function normalizeDefinition<$Definition extends Definition>(
 
 /**
  * {@link normalizeDefinition} for `T.object(...)`, `.extend(...)`, and
- * `.rebase(...)`, which take ordinary fields only. A compute field reads the
- * object as of the `.refine()` stage that minted it, so it can only enter
+ * `.rebase(...)`, which take ordinary fields only. A derived field reads the
+ * object as of the `.derive()` stage that minted it, so it can only enter
  * through that stage — `T.partial`'s wrapper around one (reachable as `base.x`)
  * included.
  */
@@ -56,11 +56,11 @@ function normalizeFields<$Definition extends Definition>(
   const normalized = normalizeDefinition(definition);
   for (const [key, entry] of Object.entries(normalized)) {
     if (
-      isObjectComputeSchema(entry)
+      isObjectDeriveSchema(entry)
       || (isObjectPartialSchema(entry)
-        && isObjectComputeSchema(entry[Meta].definition))
+        && isObjectDeriveSchema(entry[Meta].definition))
     ) {
-      throw new FabricatorError.ComputeOutsideRefineError(key, operation);
+      throw new FabricatorError.DerivedFieldOutsideDeriveError(key, operation);
     }
   }
   return normalized;
@@ -95,15 +95,15 @@ function appendKeys(
  * disagree.
  *
  * `adaptations` is threaded through every branch rather than living on the
- * schema object: `extend`/`refine`/`override` each rebuild via `make`, so a map
+ * schema object: `extend`/`derive`/`override` each rebuild via `make`, so a map
  * left on the object alone would be dropped by the next chained call
  * (`Schema.ts`'s factory adds `as` and `satisfies` for this reason).
  *
  * `.extend()` and `.override()` write each field where it stands
- * (`withEntries`), so every compute field reading it follows. `.refine()`
+ * (`withEntries`), so every derived field reading it follows. `.derive()`
  * appends a stage: a key it replaces gets a new version, and the replacing
- * field and every earlier compute field keep reading the previous one. A
- * compute field only reads earlier stages, so no cycle can form.
+ * field and every earlier derived field keep reading the previous one. A
+ * derived field only reads earlier stages, so no cycle can form.
  */
 function make<
   $Definition extends Definition,
@@ -138,31 +138,29 @@ function make<
       );
     },
 
-    refine: (refiner) => {
+    derive: (deriver) => {
       /**
-       * A compute field minted here reads a key `T.partial` made optional as it
-       * is emitted (`compute/Types.ts`'s `emitted`).
+       * A derived field minted here reads a key `T.partial` made optional as it
+       * is emitted (`derive/Types.ts`'s `emitted`).
        */
-      const compute = computer<$Definition>(
+      const derive = fieldDeriver<$Definition>(
         order,
         order.filter((key) => isObjectPartialSchema(definition[key]!)),
       );
-      const refinement = normalizeDefinition(
-        refiner({ base: schema, compute }),
-      );
+      const derivation = normalizeDefinition(deriver({ base: schema, derive }));
       /** `any`, as in `extend`. */
       return make<any, $Adaptations>(
-        [...stages, refinement],
-        appendKeys(order, Object.keys(refinement)),
+        [...stages, derivation],
+        appendKeys(order, Object.keys(derivation)),
         adaptations,
       );
     },
 
     /**
      * A reverse override: each named field's earliest version is replaced where
-     * it stands (`withOriginals`), whatever it was, so every compute field
-     * reading it follows — a `.refine()` that replaced the key included — and
-     * later versions stay. A schema that is finished can still have a computed
+     * it stands (`withOriginals`), whatever it was, so every derived field
+     * reading it follows — a `.derive()` that replaced the key included — and
+     * later versions stay. A schema that is finished can still have a derived
      * field's input changed this way, which `.override()` and `.extend()` (the
      * current version) cannot.
      */
@@ -170,7 +168,7 @@ function make<
       const originals = normalizeFields(fields, "rebase");
 
       /**
-       * A hidden key counts: `T.pick`/`T.omit` keep it because a kept compute
+       * A hidden key counts: `T.pick`/`T.omit` keep it because a kept derived
        * field reads it, and that input is what `.rebase()` is for.
        */
       for (const key of Object.keys(originals)) {
@@ -207,7 +205,7 @@ function make<
      * `.override(a).override(b)`, `b` winning on conflicts) falls out: each
      * call only replaces the entries its own keys name, and prior overrides
      * already live in `definition`. Each fixed entry replaces the field's
-     * current version where it stands, so compute fields reading it read the
+     * current version where it stands, so derived fields reading it read the
      * fixed value.
      */
     override: (override) => {
@@ -277,9 +275,9 @@ function make<
 
         /**
          * The value, if given, is checked against the wrapped entry's own kind
-         * (a compute field's `source`, through `toValueKind`). `buildField`
+         * (a derived field's `source`, through `toValueKind`). `buildField`
          * (`Constructor.ts`) reads the fixed value as "present, with this
-         * value" — so a compute field reading this version reads it — and
+         * value" — so a derived field reading this version reads it — and
          * `Omitted` as "never emitted", the wrapped entry still fabricated for
          * any reader.
          */
@@ -375,12 +373,12 @@ function make<
 }
 
 /**
- * Rebuild a full `object` Schema — with `extend`/`refine` restored — from
+ * Rebuild a full `object` Schema — with `extend`/`derive` restored — from
  * anything already reduced to this kind's `[Meta]` (a bare Schema, or a built
  * Fabricator normalized via `toSchema`). `toSchema` alone only keeps
  * `[Kind]`/`[Meta]`, enough to fabricate from but not to derive a subtype —
  * this is what lets a built Fabricator's `.schema` still compose via
- * `extend`/`refine` (`Constructor.ts`'s `make`). Reattaches `produce` via
+ * `extend`/`derive` (`Constructor.ts`'s `make`). Reattaches `produce` via
  * `.as(...)` when present, so a `toSchema`-stripped, `.as(...)`-produced schema
  * doesn't lose its custom producer — and carries `[Adaptation]` for the same
  * reason: without it, `.override(...)` on a nested adapted `object` field
@@ -409,7 +407,7 @@ export function rehydrate<
  * kept here because it rebuilds through `make`. A pure Schema → Schema
  * transform, like `.override()`: the result is an ordinary `object` Schema over
  * the kept fields, in source order. `make`'s `prune` keeps every version a kept
- * compute field reads, hidden — fabricated, so the resolver can read it, but
+ * derived field reads, hidden — fabricated, so the resolver can read it, but
  * never emitted — and drops everything else.
  *
  * The source's own `produce` (`.as(...)`) and whole-object `[Adaptation]` are
@@ -448,10 +446,10 @@ export function subset(
  * Body of `T.partial` (`partial/Registry.ts`), kept here because it rebuilds
  * through `make`. A pure Schema → Schema transform, like `subset`: each named
  * visible key's current version — every visible key when `keys` is left out —
- * is wrapped in `object.partial` where it stands (`withEntries`), so a compute
- * field in a later stage stays in that stage and every compute field reading a
+ * is wrapped in `object.partial` where it stands (`withEntries`), so a derived
+ * field in a later stage stays in that stage and every derived field reading a
  * wrapped version keeps reading it. `object/Fabricator.ts` decides a partial
- * key's presence at emission, apart from its value, which is why a compute
+ * key's presence at emission, apart from its value, which is why a derived
  * field can itself be wrapped and why its readers still get a value.
  *
  * A field already of a presence kind is left as it is, so `T.partial` is

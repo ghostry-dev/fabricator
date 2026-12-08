@@ -287,9 +287,9 @@ function axisFor(node: Resolvable, planning: Planning): Axis {
 
     /**
      * The same two outcomes as `object.omittable`, always both drawable: a
-     * partial field has no weights. A wrapped compute field plans as a leaf, so
+     * partial field has no weights. A wrapped derived field plans as a leaf, so
      * its present outcome still gets its own instance — `resolve` pins it with
-     * `Present` — even though the object's own case leaves an unwrapped compute
+     * `Present` — even though the object's own case leaves an unwrapped derived
      * field out of the pin entirely.
      */
     case "object.partial": {
@@ -332,10 +332,10 @@ function axisFor(node: Resolvable, planning: Planning): Axis {
     /**
      * Planned like `tuple`: every `from` slot is an independent axis, so an
      * enumerable input (an `enum`, a `boolean`) is still covered even though
-     * the derive itself only exposes `resolve`'s output. `resolve` below
-     * applies the pinned slot values through the derive's own `resolve`.
+     * the compute itself only exposes `resolve`'s output. `resolve` below
+     * applies the pinned slot values through the compute's own `resolve`.
      */
-    case "derive": {
+    case "compute": {
       const from: ReadonlyArray<Resolvable> = node[Children];
       const axes = from.map((slot) => plan(slot, planning));
 
@@ -355,7 +355,7 @@ function axisFor(node: Resolvable, planning: Planning): Axis {
         /**
          * Pinned by `.override()` — read off the _parent's_ raw schema entry.
          * `Constructor.ts` still dispatches an overridden field (to detect via
-         * the built `[Kind]` whether it was `object.compute`) but the built
+         * the built `[Kind]` whether it was `object.derive`) but the built
          * Fabricator itself no longer shows `[Fixed]` on its own `[Meta]`.
          */
         if (fieldSchema && Fixed in fieldSchema) {
@@ -370,7 +370,7 @@ function axisFor(node: Resolvable, planning: Planning): Axis {
          * a width-1 entry, so it can never be mistaken for an overridable
          * field.
          */
-        if (fieldFabricator[Kind] === "object.compute") continue;
+        if (fieldFabricator[Kind] === "object.derive") continue;
 
         keys.push(key);
         axes.push(plan(fieldFabricator, planning));
@@ -386,11 +386,11 @@ function axisFor(node: Resolvable, planning: Planning): Axis {
     /**
      * Everything else has no fixed, finite value set — its value is drawn
      * rather than chosen, so it stays width 1 and is sampled normally per
-     * instance. `object.compute` and `recursive.self` are never planned
-     * directly in practice (the `object` case above filters compute fields out
-     * before recursing into them, and `self` only ever appears mid-expansion
-     * inside `fabricate()`, never as a build-time node), but still need a case
-     * here so this switch stays exhaustive.
+     * instance. `object.derive` and `recursive.self` are never planned directly
+     * in practice (the `object` case above filters derived fields out before
+     * recursing into them, and `self` only ever appears mid-expansion inside
+     * `fabricate()`, never as a build-time node), but still need a case here so
+     * this switch stays exhaustive.
      */
     case "always":
     case "null":
@@ -405,7 +405,7 @@ function axisFor(node: Resolvable, planning: Planning): Axis {
     case "record":
     case "recursive":
     case "recursive.self":
-    case "object.compute":
+    case "object.derive":
       return leaf();
 
     default:
@@ -419,7 +419,7 @@ function axisFor(node: Resolvable, planning: Planning): Axis {
  * fabricate naturally. A nested `object` field becomes a nested override map
  * rather than a fully resolved value — the outer `.fabricate()` already
  * cascades into a nested object override (preserving deep-merge and
- * compute-field behavior), so resolving it here first would only double the
+ * derived-field behavior), so resolving it here first would only double the
  * work. Every other pinned field is fully resolved via `resolve`: a non-object
  * field's override is always a wholesale replacement.
  */
@@ -490,8 +490,8 @@ export function resolve(node: Resolvable, pin: Pin): unknown {
     /**
      * Present with nothing to pin beneath it resolves to `Present` rather than
      * to a value drawn here: the enclosing object fabricates the wrapped entry
-     * itself, which is the only way a wrapped compute field can be resolved,
-     * and which keeps any compute field reading this version consistent with
+     * itself, which is the only way a wrapped derived field can be resolved,
+     * and which keeps any derived field reading this version consistent with
      * what is emitted.
      */
     case "object.partial": {
@@ -507,7 +507,7 @@ export function resolve(node: Resolvable, pin: Pin): unknown {
       return elements.map((element, i) => resolve(element, p.slots[i]));
     }
 
-    case "derive": {
+    case "compute": {
       const p = pin as { slots: ReadonlyArray<Pin> };
       const from: ReadonlyArray<Resolvable> = node[Children];
       return node.fabricate({

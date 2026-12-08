@@ -50,9 +50,9 @@ export const Leaves = T.object({
   constant: T.always("x" as const),
   big: T.bigint.whereby({ min: 0n, max: 10n }),
   choice: T.choice.uniform([T.number, T.boolean]),
-  derived: T.derive({ to: T.number, from: [T.number, T.number] }).as(
-    ([a, b]) => a + b,
-  ),
+  computed: T.compute(T.number)
+    .from([T.number, T.number])
+    .as(([a, b]) => a + b),
   empty: T.null,
   missing: T.undefined,
   key: T.symbol,
@@ -67,11 +67,15 @@ export const Ordered = T.object({
   alpha: T.omittable(T.number),
   mu: T.string.whereby({ length: 1 }),
 });
-export const Refined = Ordered.refine(({ compute }) => ({
-  zeta: compute(T.number).as(({ fabricated }) => fabricated.zeta + 1),
-  beta: compute(T.string).as(({ fabricated }) => fabricated.mu),
+export const Derived = Ordered.derive(({ derive }) => ({
+  zeta: derive(T.number)
+    .from(["zeta", "alpha", "mu"])
+    .as(({ zeta }) => zeta + 1),
+  beta: derive(T.string)
+    .from(["mu"])
+    .as(({ mu }) => mu),
 }));
-export type RefinedValue = Fabricated<typeof Refined>;
+export type DerivedValue = Fabricated<typeof Derived>;
 export const Extended = Ordered.extend(() => ({ gamma: T.boolean }));
 export type ExtendedValue = Fabricated<typeof Extended>;
 export const Picked = T.pick(Ordered, ["mu", "zeta"]);

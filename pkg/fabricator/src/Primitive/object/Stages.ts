@@ -2,9 +2,9 @@ import { Fixed, Kind, Meta, Omitted } from "../../Types.ts";
 import type { Definition } from "./Types.ts";
 
 /**
- * An `object`'s fields by `.refine()` stage (`Types.ts`'s `Meta`): stage 0
- * holds the `T.object(...)` fields, and each `.refine()` appends one holding
- * its compute fields. A key has one entry per version, in the stage that
+ * An `object`'s fields by `.derive()` stage (`Types.ts`'s `Meta`): stage 0
+ * holds the `T.object(...)` fields, and each `.derive()` appends one holding
+ * its derived fields. A key has one entry per version, in the stage that
  * created that version.
  */
 export type Stages = ReadonlyArray<Definition>;
@@ -20,7 +20,7 @@ type Entry = {
 
 /**
  * The index of the latest stage before `before` with an entry for `key`, or
- * `-1`. With `before` left out, that is the key's current version. A compute
+ * `-1`. With `before` left out, that is the key's current version. A derived
  * field in stage `i` reads each dependency from `stageOf(stages, key, i)`.
  */
 export function stageOf(
@@ -61,11 +61,11 @@ export function stageKeys(
 }
 
 /**
- * The fields an entry reads: a compute field's `dependencies`
- * (`compute/Types.ts`), unless `.override()` fixed its value, in which case its
+ * The fields an entry reads: a derived field's `dependencies`
+ * (`derive/Types.ts`), unless `.override()` fixed its value, in which case its
  * resolver never runs. An `object.partial` entry reads what the entry it wraps
  * reads, unless a fixed value stands in for it; a fixed `Omitted` only stops
- * emission, and the wrapped entry still resolves for any compute field reading
+ * emission, and the wrapped entry still resolves for any derived field reading
  * it (`object/Fabricator.ts`). Every other entry reads nothing.
  */
 export function readsOf(entry: Entry): ReadonlyArray<string> {
@@ -74,13 +74,13 @@ export function readsOf(entry: Entry): ReadonlyArray<string> {
     return readsOf((entry[Meta] as { definition: Entry }).definition);
   }
   if (Fixed in entry) return [];
-  if (entry[Kind] !== "object.compute") return [];
+  if (entry[Kind] !== "object.derive") return [];
   return (entry[Meta] as { dependencies: ReadonlyArray<string> }).dependencies;
 }
 
 /**
- * The part of {@link readsOf} an entry reads as it is emitted: a compute field's
- * `emitted` (`compute/Types.ts`), under the same rules for `[Fixed]` and
+ * The part of {@link readsOf} an entry reads as it is emitted: a derived field's
+ * `emitted` (`derive/Types.ts`), under the same rules for `[Fixed]` and
  * `object.partial`.
  */
 export function emittedOf(entry: Entry): ReadonlyArray<string> {
@@ -89,7 +89,7 @@ export function emittedOf(entry: Entry): ReadonlyArray<string> {
     return emittedOf((entry[Meta] as { definition: Entry }).definition);
   }
   if (Fixed in entry) return [];
-  if (entry[Kind] !== "object.compute") return [];
+  if (entry[Kind] !== "object.derive") return [];
   return (entry[Meta] as { emitted?: ReadonlyArray<string> }).emitted ?? [];
 }
 
@@ -97,7 +97,7 @@ export function emittedOf(entry: Entry): ReadonlyArray<string> {
  * Per stage, every key whose version there some entry reads whether or not it
  * is emitted — {@link readsOf} less {@link emittedOf}: what
  * `recursive/Terminate.ts` needs to tell an `object.partial` version that may
- * go unfabricated from one a compute field depends on.
+ * go unfabricated from one a derived field depends on.
  */
 export function readVersions(
   stages: Stages,
@@ -133,9 +133,9 @@ export function toDefinition(
 
 /**
  * `entries` written over `stages` where each key stands: a key that already has
- * an entry replaces its current version in place, so every compute field
+ * an entry replaces its current version in place, so every derived field
  * reading that version reads the new entry. Any other key goes into the last
- * stage, which no compute field reads from: a compute field only reads earlier
+ * stage, which no derived field reads from: a derived field only reads earlier
  * stages, and later ones see it as current.
  */
 export function withEntries(stages: Stages, entries: Definition): Stages {
@@ -152,7 +152,7 @@ export function withEntries(stages: Stages, entries: Definition): Stages {
 
 /**
  * `entries` written over each key's earliest version where it stands
- * (`.rebase()`), so every compute field reading that version, including one
+ * (`.rebase()`), so every derived field reading that version, including one
  * that replaced the key, reads the new entry. Later versions are untouched.
  * Every key must already have an entry.
  */
@@ -168,9 +168,9 @@ export function withOriginals(stages: Stages, entries: Definition): Stages {
 
 /**
  * Keep only the entries something reads: the current version of each key in
- * `order`, and, transitively, the version each kept compute field reads of its
+ * `order`, and, transitively, the version each kept derived field reads of its
  * dependencies. Every other entry and every empty stage is dropped. Dropping
- * never changes what a kept compute field reads: the version it reads is the
+ * never changes what a kept derived field reads: the version it reads is the
  * latest before its stage, and that one is kept.
  */
 export function prune(stages: Stages, order: ReadonlyArray<string>): Stages {

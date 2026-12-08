@@ -6,8 +6,8 @@ export { default as array } from "./array/index.ts";
 export { default as bigint } from "./bigint/index.ts";
 export { default as boolean } from "./boolean/index.ts";
 export { default as choice } from "./choice/index.ts";
+export { default as compute } from "./compute/index.ts";
 export { default as date } from "./date/index.ts";
-export { default as derive } from "./derive/index.ts";
 export { default as enum } from "./enum/index.ts";
 export { default as null } from "./null/index.ts";
 export { default as nullable } from "./nullable/index.ts";
@@ -37,15 +37,15 @@ export type Fabricator =
   | Primitive.bigint.BigintFabricator
   | Primitive.boolean.BooleanFabricator
   | Primitive.choice.ChoiceFabricator<any>
+  | Primitive.compute.ComputeFabricator<any>
   | Primitive.date.DateFabricator
-  | Primitive.derive.DeriveFabricator<any>
   | Primitive.enum.EnumFabricator<any>
   | Primitive.null.NullFabricator
   | Primitive.nullable.NullableFabricator<any>
   | Primitive.nullish.NullishFabricator<any>
   | Primitive.number.NumberFabricator
   | Primitive.object.ObjectFabricator<any>
-  | Primitive.object.compute.ComputeFabricator<any, any>
+  | Primitive.object.derive.DeriveFabricator<any, any>
   | Primitive.object.omittable.OmittableFabricator<any>
   | Primitive.object.optional.OptionalFabricator<any>
   | Primitive.object.partial.PartialFabricator<any>
@@ -65,15 +65,15 @@ export type Schema =
   | Primitive.bigint.Schema
   | Primitive.boolean.Schema
   | Primitive.choice.Schema<any>
+  | Primitive.compute.Schema<any, any>
   | Primitive.date.Schema
-  | Primitive.derive.Schema<any, any>
   | Primitive.enum.Schema<any>
   | Primitive.null.Schema
   | Primitive.nullable.Schema<any>
   | Primitive.nullish.Schema<any>
   | Primitive.number.Schema
   | Primitive.object.Schema<any>
-  | Primitive.object.compute.Schema<any, any>
+  | Primitive.object.derive.Schema<any, any>
   | Primitive.object.omittable.Schema<any>
   | Primitive.object.optional.Schema<any>
   | Primitive.object.partial.Schema<any>

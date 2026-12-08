@@ -13,20 +13,20 @@ import {
   type Produces,
 } from "../../Types.ts";
 import { type Pretty } from "../../Utility/Types.ts";
-import type { ComputeSchema } from "./compute/Schema.ts";
+import type { DeriveSchema } from "./derive/Schema.ts";
 import type { PartialSchema } from "./partial/Schema.ts";
 import type { Stages } from "./Stages.ts";
 
 export type Definition<$Schema = AnySchema> = { [_ in string]: $Schema };
 
 /**
- * Constraint for a refinement's values. The source schema differs per property,
+ * Constraint for a derivation's values. The source schema differs per property,
  * so it must be `any` (not `AnySchema`) to stay assignable across every
  * property's own `$Source`. Constraint only: precise types still flow via
- * `$Refinement`.
+ * `$Derivation`.
  */
-export type Refinement<$Definition extends Definition> = Definition<
-  ComputeSchema<Fabricated<$Definition>, any>
+export type Derivation<$Definition extends Definition> = Definition<
+  DeriveSchema<Fabricated<$Definition>, any>
 >;
 
 export type Extender<
@@ -35,43 +35,43 @@ export type Extender<
 > = (params: { base: $Definition }) => $Extension;
 
 /**
- * What `T.object(...)`/`.extend(...)` expect in place of a compute entry, so
+ * What `T.object(...)`/`.extend(...)` expect in place of a derived entry, so
  * the type error reads as the fix. `Registry.ts` throws
- * `ComputeOutsideRefineError` for one that gets past the type.
+ * `DerivedFieldOutsideDeriveError` for one that gets past the type.
  */
-type ComputeOutsideRefine =
-  "Add computed fields with `.refine(({ compute }) => ...)`";
+type DerivedFieldOutsideDerive =
+  "Add derived fields with `.derive(({ derive }) => ...)`";
 
 /**
- * Checked structurally, like `Override`: a compute `Schema` would bring
- * `refine`'s contravariance with it. Looks through `object.partial`, which
- * `T.partial` wraps a compute field in where it stands: still a compute field,
+ * Checked structurally, like `Override`: a derived field's `Schema` would bring
+ * `derive`'s contravariance with it. Looks through `object.partial`, which
+ * `T.partial` wraps a derived field in where it stands: still a derived field,
  * reading the object as of its own stage.
  */
-type IsCompute<$Entry> = $Entry extends { [Kind]: "object.compute" }
+type IsDerivedField<$Entry> = $Entry extends { [Kind]: "object.derive" }
   ? true
   : $Entry extends {
         [Kind]: "object.partial";
-        [Meta]: { definition: { [Kind]: "object.compute" } };
+        [Meta]: { definition: { [Kind]: "object.derive" } };
       }
     ? true
     : false;
 
 /**
- * `T.object(...)`'s fields, each compute entry swapped for
- * {@link ComputeOutsideRefine}: a compute field reads the object as of the
- * `.refine()` stage that minted it, so it only enters through that stage.
+ * `T.object(...)`'s fields, each derived entry swapped for
+ * {@link DerivedFieldOutsideDerive}: a derived field reads the object as of the
+ * `.derive()` stage that minted it, so it only enters through that stage.
  */
 export type PlainFields<$Definition extends Definition> = {
-  [$K in keyof $Definition]: IsCompute<$Definition[$K]> extends true
-    ? ComputeOutsideRefine
+  [$K in keyof $Definition]: IsDerivedField<$Definition[$K]> extends true
+    ? DerivedFieldOutsideDerive
     : $Definition[$K];
 };
 
 /**
- * What a compute entry's resolver is handed, or `{}` for any other entry: not
+ * What a derived entry's resolver is handed, or `{}` for any other entry: not
  * `never`, whose `keyof` is every key. Looks through `object.partial`, like
- * {@link IsCompute}.
+ * {@link IsDerivedField}.
  */
 type ReaderInput<$Entry> = $Entry extends {
   [Kind]: "object.partial";
@@ -79,14 +79,14 @@ type ReaderInput<$Entry> = $Entry extends {
 }
   ? ReaderInput<$Inner>
   : $Entry extends {
-        [Kind]: "object.compute";
-        [Meta]: { resolve: (params: { fabricated: infer $Input }) => any };
+        [Kind]: "object.derive";
+        [Meta]: { resolve: (input: infer $Input) => any };
       }
     ? $Input
     : {};
 
 /**
- * Every key some compute entry of `$Definition` reads, other than the entry at
+ * Every key some derived entry of `$Definition` reads, other than the entry at
  * that key itself: one that replaced its key reads the previous version, which
  * `.extend()` never touches.
  */
@@ -120,14 +120,14 @@ type RequiredReadKeys<$Definition extends Definition> = {
 type MayOmit<$Entry> = $Entry extends { [Kind]: PresenceKind } ? true : false;
 
 /**
- * The error for a field some compute entry must be handed, given a kind that
+ * The error for a field some derived entry must be handed, given a kind that
  * can leave it out.
  */
 type OmittedByReader<$Key> =
-  `"${$Key & string}" is read by a computed field that requires it, so it cannot be made optional`;
+  `"${$Key & string}" is read by a derived field that requires it, so it cannot be made optional`;
 
 /**
- * What `.extend(...)` may return: {@link PlainFields}, and a field some compute
+ * What `.extend(...)` may return: {@link PlainFields}, and a field some derived
  * entry reads keeps a type that reader can take. `.extend()` replaces a field
  * where it stands, so a reader would otherwise be handed a value its resolver
  * was not typed for, or no value at all where it requires one ({@link
@@ -137,8 +137,8 @@ export type Extension<
   $Definition extends Definition,
   $Extension extends Definition,
 > = {
-  [$K in keyof $Extension]: IsCompute<$Extension[$K]> extends true
-    ? ComputeOutsideRefine
+  [$K in keyof $Extension]: IsDerivedField<$Extension[$K]> extends true
+    ? DerivedFieldOutsideDerive
     : [MayOmit<$Extension[$K]>, $K] extends [
           true,
           RequiredReadKeys<$Definition>,
@@ -147,15 +147,15 @@ export type Extension<
       : $K extends ReadKeys<$Definition> & keyof $Definition
         ? [FabricatedBy<$Extension[$K]>] extends [FabricatedBy<$Definition[$K]>]
           ? $Extension[$K]
-          : `"${$K & string}" is read by a computed field, so it must keep its type`
+          : `"${$K & string}" is read by a derived field, so it must keep its type`
         : $Extension[$K];
 };
 
 /**
- * Whether every compute entry of `$Definition` reading `$Key` — its own entry
+ * Whether every derived entry of `$Definition` reading `$Key` — its own entry
  * included, which reads the version `.rebase()` replaces — can take `$Value`
  * for it. The type does not say which version each one reads, so one reading a
- * later version, whose type a `.refine()` changed, constrains it too.
+ * later version, whose type a `.derive()` changed, constrains it too.
  */
 type ReadersAccept<
   $Definition extends Definition,
@@ -172,8 +172,8 @@ type ReadersAccept<
   : true;
 
 /**
- * Every key some compute entry of `$Definition` reads, its own key included.
- * Unlike {@link ReadKeys}, this reaches a hidden key a visible compute entry
+ * Every key some derived entry of `$Definition` reads, its own key included.
+ * Unlike {@link ReadKeys}, this reaches a hidden key a visible derived entry
  * reads, which `$Definition` itself no longer names.
  */
 type InputKeys<$Definition extends Definition> = {
@@ -190,16 +190,16 @@ type RequiredInputKeys<$Definition extends Definition> = {
 
 /**
  * What `.rebase(...)` may take: {@link PlainFields} naming only visible keys and
- * keys a visible compute entry reads (hidden ones included), each of a type
- * every compute entry reading that key can take, and of a kind that can leave
+ * keys a visible derived entry reads (hidden ones included), each of a type
+ * every derived entry reading that key can take, and of a kind that can leave
  * it out only if none of them requires it ({@link RequiredInputKeys}).
  */
 export type Rebase<
   $Definition extends Definition,
   $Rebase extends Definition,
 > = {
-  [$K in keyof $Rebase]: IsCompute<$Rebase[$K]> extends true
-    ? ComputeOutsideRefine
+  [$K in keyof $Rebase]: IsDerivedField<$Rebase[$K]> extends true
+    ? DerivedFieldOutsideDerive
     : $K extends keyof $Definition | InputKeys<$Definition>
       ? [MayOmit<$Rebase[$K]>, $K] extends [
           true,
@@ -208,7 +208,7 @@ export type Rebase<
         ? OmittedByReader<$K>
         : ReadersAccept<$Definition, $K, FabricatedBy<$Rebase[$K]>> extends true
           ? $Rebase[$K]
-          : `"${$K & string}" is read by a computed field, so it must keep its type`
+          : `"${$K & string}" is read by a derived field, so it must keep its type`
       : `"${$K & string}" is not a field of this object`;
 };
 
@@ -216,11 +216,11 @@ export type Rebase<
  * The definition `.rebase(...)` produces. It replaces each named key's earliest
  * version, so the visible entry changes only when that was the current one:
  *
- * - not a compute entry: no `.refine()` replaced it, so it was the only version,
+ * - not a derived entry: no `.derive()` replaced it, so it was the only version,
  *   and the rebased entry takes its place;
- * - a compute entry reading its own key: it replaced an earlier version it still
+ * - a derived entry reading its own key: it replaced an earlier version it still
  *   reads, which is the one rebased, so it stays;
- * - any other compute entry: whether an earlier version survived depends on what
+ * - any other derived entry: whether an earlier version survived depends on what
  *   else read it, which the type cannot see, so it is either.
  */
 export type Rebased<
@@ -228,7 +228,7 @@ export type Rebased<
   $Rebase extends Definition,
 > = {
   [$K in keyof $Definition]: $K extends keyof $Rebase
-    ? IsCompute<$Definition[$K]> extends true
+    ? IsDerivedField<$Definition[$K]> extends true
       ? $K extends keyof ReaderInput<$Definition[$K]>
         ? $Definition[$K]
         : $Definition[$K] | $Rebase[$K]
@@ -283,7 +283,7 @@ export type Fabricated<
  * over a key union instead (`Exclude<keyof $Definition, …>`), which takes the
  * union's order: when each string literal was first created anywhere in the
  * program. `Fabricated` cannot take this form: everywhere else it sits
- * (`Meta`'s `produce`, `.as`, a compute field's input), the `as` map stops a
+ * (`Meta`'s `produce`, `.as`, a derived field's input), the `as` map stops a
  * `$Definition` of `any` relating to a generic one, and `Registry.ts`'s `make`
  * and `subset` return `Schema<any>` for exactly that. `-readonly` drops the
  * modifier the `const` type parameter puts on every definition key, which the
@@ -315,11 +315,11 @@ type Emitted<
  * `Override` (deep-merge); a {@link PresenceKind} field additionally accepts
  * `Omitted`, to force that field off rather than only forcing a value on
  * (`object.optional` already accepts `undefined` via `FabricatedBy`); every
- * other field — including `object.compute` — is a full-replacement leaf, typed
+ * other field — including `object.derive` — is a full-replacement leaf, typed
  * as whatever it fabricates to (`FabricatedBy`).
  *
  * Checked via a bare structural `[Kind]`/`[Meta]` shape, never `Schema`/
- * `Fabricator` — either carries `refine`'s contravariant use of `$Definition`,
+ * `Fabricator` — either carries `derive`'s contravariant use of `$Definition`,
  * and referencing it here would leak that contravariance into every recursive
  * `Override` instantiation.
  */
@@ -337,18 +337,18 @@ export type Override<$Definition extends Definition> = Pretty<{
 /**
  * `definition`/`stages` stay required regardless of `produce` — an opaque `as`
  * production layers on top rather than replacing them, so
- * `extend`/`refine`/`override` and `ToTypeBox`'s structural derivation keep
+ * `extend`/`derive`/`override` and `ToTypeBox`'s structural derivation keep
  * working, and a prior definition survives `as` for future validation of
  * `produce`.
  *
- * `stages` (`Stages.ts`) is every field entry by `.refine()` stage, one entry
+ * `stages` (`Stages.ts`) is every field entry by `.derive()` stage, one entry
  * per version of a key: stage 0 holds the `T.object(...)` fields, and each
- * `.refine()` appends a stage holding its compute fields. A compute field reads
+ * `.derive()` appends a stage holding its derived fields. A derived field reads
  * each dependency from the latest stage before its own. `definition` is the
  * visible view derived from it in `Registry.ts`'s `make`: each visible key at
  * its current version. A key `stages` has and `definition` does not is hidden,
- * fabricated because a compute field reads it but never emitted: a dependency
- * `T.pick`/`T.omit` dropped, or an earlier version of a key a later `.refine()`
+ * fabricated because a derived field reads it but never emitted: a dependency
+ * `T.pick`/`T.omit` dropped, or an earlier version of a key a later `.derive()`
  * replaced. Everything that reads `definition` — the `Fabricated`/`Override`
  * types, `.override()`'s key check, `[Children]` (and so enumeration), and
  * every adapter — never sees one. Only `Constructor.ts`'s `make`,

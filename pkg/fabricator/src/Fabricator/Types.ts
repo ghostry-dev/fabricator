@@ -135,9 +135,9 @@ export type Fabrication<$Fabricator extends NaiveFabricator<any>> =
  * `Fabricator<$Schema>` reads it back off `$Schema` via `AdaptationsOf`, so an
  * adapted Schema's Fabricator carries the map without this dispatch (or an
  * intersection on top of it, which the warning below would otherwise apply to)
- * having to mention it. `object.compute` is the one exception, taking its
+ * having to mention it. `object.derive` is the one exception, taking its
  * `$Adaptations` explicitly because its Fabricator is parameterized by the
- * computed value and source rather than by the Schema.
+ * resolver's input and source rather than by the Schema.
  *
  * Every branch's own `Fabricator<$Schema>` type already carries a `.schema`
  * field (see each kind's `Core.ts`) — _not_ added here via an extra `& {
@@ -152,20 +152,20 @@ export type Fabrication<$Fabricator extends NaiveFabricator<any>> =
 export type AsFabricator<$Schema> =
   /**
    * `<any>`, not bare `Primitive.object.Schema | Primitive.object.Fabricator`:
-   * `Primitive.object.Schema` is an interface whose `refine` method uses
-   * `$Definition` contravariantly (nested inside `Refiner`/`Computer`),
+   * `Primitive.object.Schema` is an interface whose `derive` method uses
+   * `$Definition` contravariantly (nested inside `Deriver`/`FieldDeriver`),
    * so `Primitive.object.Schema<{ narrow definition }>` doesn't actually extend
    * the *default*-parameterized bare `Primitive.object.Schema`
    * (`Definition<AnySchema>`) — comparing against `<any>` sidesteps
    * that variance check entirely, the same way `ToTypeBox`'s object
-   * branch sidesteps it by never referencing `refine`/`extend` at all
+   * branch sidesteps it by never referencing `derive`/`extend` at all
    * (see its structural `[Meta].definition` check).
    */
   $Schema extends Primitive.object.Core
     ? Primitive.object.ObjectFabricator<$Schema> :
 
-  $Schema extends Primitive.object.compute.Core<infer $Fabricated, infer $Source>
-    ? Primitive.object.compute.ComputeFabricator<$Fabricated, $Source, AdaptationsOf<$Schema>> :
+  $Schema extends Primitive.object.derive.Core<infer $Fabricated, infer $Source>
+    ? Primitive.object.derive.DeriveFabricator<$Fabricated, $Source, AdaptationsOf<$Schema>> :
 
   $Schema extends Primitive.object.omittable.Core
     ? Primitive.object.omittable.OmittableFabricator<$Schema> :
@@ -200,8 +200,8 @@ export type AsFabricator<$Schema> =
   $Schema extends Primitive.tuple.Core
     ? Primitive.tuple.TupleFabricator<$Schema> :
 
-  $Schema extends Primitive.derive.Core
-    ? Primitive.derive.DeriveFabricator<$Schema> :
+  $Schema extends Primitive.compute.Core
+    ? Primitive.compute.ComputeFabricator<$Schema> :
 
   $Schema extends Primitive.always.Core
     ? Primitive.always.AlwaysFabricator<$Schema> :

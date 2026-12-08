@@ -45,7 +45,7 @@ export const Layer = Symbol.for("fabricator:layer");
  * already constructed for this node's nested schemas before handing them to the
  * kind's own `Fabricator()` factory. Every composite kind whose construction
  * receives already-dispatched Fabricators carries this: `object` (its `Fields`
- * map), `tuple` (`elements`, in slot order), `derive` (the dispatched `from`
+ * map), `tuple` (`elements`, in slot order), `compute` (the dispatched `from`
  * slots, in `[Meta].from` order), `choice` (the dispatched options, in
  * `[Meta].items` order — weights stay in `[Meta]`), `array` (the single shared
  * `element`), `record` (`{ key, value }`), and each of
@@ -92,7 +92,7 @@ export const Omitted = Symbol.for("fabricator:omitted");
  * Internal, never exported from `.`: an override value that forces an
  * `object.partial` field present while leaving its value to be fabricated as
  * usual. `Enumeration/Plan.ts`'s `resolve` pins a partial field's present
- * outcome with it when the wrapped entry has nothing to pin — a compute field
+ * outcome with it when the wrapped entry has nothing to pin — a derived field
  * above all, which cannot be fabricated apart from its object — and
  * `object/Fabricator.ts` reads it.
  */

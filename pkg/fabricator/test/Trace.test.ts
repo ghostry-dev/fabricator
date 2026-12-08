@@ -173,21 +173,23 @@ test("a pinned clock reaches ProduceContext and T.date.past, and appears on the 
   expect(viaProduce.trace.clock).toBe(clock);
 });
 
-test("an object.compute field cannot be rebuilt from its trace outside its object", () => {
+test("an object.derive field cannot be rebuilt from its trace outside its object", () => {
   const { T, Fabricator } = initialize({
-    salt: "trace-detached-compute",
+    salt: "trace-detached-derive",
     clock: "derived",
   });
 
-  const schema = T.object({ a: T.always(1) }).refine(({ compute }) => ({
-    b: compute(T.number).as(({ fabricated }) => fabricated.a + 1),
+  const schema = T.object({ a: T.always(1) }).derive(({ derive }) => ({
+    b: derive(T.number)
+      .from(["a"])
+      .as(({ a }) => a + 1),
   }));
   const built = new Fabricator(schema);
   const field = built[Children].b!;
   const fieldSchema = built.schema[Meta].definition.b;
 
   expect(() => new Fabricator(fieldSchema, field.trace)).toThrow(
-    FabricatorError.DetachedComputeError,
+    FabricatorError.DetachedDerivedFieldError,
   );
   expect(built.fabricate().b).toBe(2);
 });

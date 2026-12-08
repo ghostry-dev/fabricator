@@ -48,7 +48,8 @@ const choiceOk = T.choice
 const dateOk = T.date.satisfies<Date>();
 const datePastOk = T.date.past.satisfies<Date>();
 const numberIntegerOk = T.number.integer.satisfies<number>();
-const deriveOk = T.derive({ to: T.string, from: [T.always("x")] })
+const computeOk = T.compute(T.string)
+  .from([T.always("x")])
   .as(([value]) => value)
   .satisfies<string>();
 const enumOk = T.enum.uniform(["a", "b"]).satisfies<string>();
@@ -95,9 +96,10 @@ const undefinableOk = T.undefinable(T.always("x")).satisfies<
   string | undefined
 >();
 const undefinedOk = T.undefined.satisfies<undefined>();
-const computeOk = T.object({ id: T.always("x") }).refine(({ compute }) => ({
-  label: compute(T.string)
-    .as(({ fabricated }) => fabricated.id)
+const deriveOk = T.object({ id: T.always("x") }).derive(({ derive }) => ({
+  label: derive(T.string)
+    .from(["id"])
+    .as(({ id }) => id)
     .satisfies<string>(),
 }));
 
@@ -118,7 +120,8 @@ const choiceBad = T.choice
 // @ts-expect-error — produces Date, not string
 const dateBad = T.date.satisfies<string>();
 // @ts-expect-error — produces string, not number
-const deriveBad = T.derive({ to: T.string, from: [T.always("x")] })
+const computeBad = T.compute(T.string)
+  .from([T.always("x")])
   .as(([value]) => value)
   .satisfies<number>();
 // @ts-expect-error — produces "a" | "b", not number
@@ -179,10 +182,11 @@ const tupleBad = T.tuple([T.always("x"), T.number]).satisfies<
 const undefinableBad = T.undefinable(T.always("x")).satisfies<string>();
 // @ts-expect-error — produces undefined, not null
 const undefinedBad = T.undefined.satisfies<null>();
-const computeBad = T.object({ id: T.always("x") }).refine(({ compute }) => ({
-  // @ts-expect-error — compute(T.string) produces string, not number
-  label: compute(T.string)
-    .as(({ fabricated }) => fabricated.id)
+const deriveBad = T.object({ id: T.always("x") }).derive(({ derive }) => ({
+  // @ts-expect-error — derive(T.string) produces string, not number
+  label: derive(T.string)
+    .from(["id"])
+    .as(({ id }) => id)
     .satisfies<number>(),
 }));
 
@@ -218,8 +222,10 @@ const extraFields = T.object({ id, price, sku: id }).satisfies<Product>();
 const base = T.object({ id, price }).satisfies<Product>();
 const repeated = base.satisfies<Product>().satisfies<Product>();
 const afterExtend = base.extend(() => ({ sku: id }));
-const afterRefine = base.refine(({ compute }) => ({
-  label: compute(T.string).as(({ fabricated }) => fabricated.id),
+const afterDerive = base.derive(({ derive }) => ({
+  label: derive(T.string)
+    .from(["id"])
+    .as(({ id }) => id),
 }));
 const afterOverride = base.override({ price: 42 });
 const afterAs = base.as(() => ({ id: "x", price: 1 }));
@@ -231,7 +237,7 @@ const drifted = base.extend(() => ({ price: id }));
 const driftedRechecked = drifted.satisfies<Product>();
 
 const afterExtendBuilt = new Fabricator(afterExtend);
-const afterRefineBuilt = new Fabricator(afterRefine);
+const afterDeriveBuilt = new Fabricator(afterDerive);
 const afterOverrideBuilt = new Fabricator(afterOverride);
 const afterAsBuilt = new Fabricator(afterAs);
 const afterAdaptBuilt = new Fabricator(afterAdapt);
@@ -252,14 +258,14 @@ export type ObjectChainingAssertions = [
   >,
   Expect<
     Extends<
-      Fabricated<typeof afterRefineBuilt>,
+      Fabricated<typeof afterDeriveBuilt>,
       { id: string; price: number; label: string }
     >
   >,
   Expect<
     Extends<
       { id: string; price: number; label: string },
-      Fabricated<typeof afterRefineBuilt>
+      Fabricated<typeof afterDeriveBuilt>
     >
   >,
   Expect<Extends<Fabricated<typeof afterOverrideBuilt>, Product>>,
@@ -416,7 +422,7 @@ export const fixtures = {
   dateOk,
   datePastOk,
   numberIntegerOk,
-  deriveOk,
+  computeOk,
   enumOk,
   nullOk,
   nullableOk,
@@ -434,14 +440,14 @@ export const fixtures = {
   tupleOk,
   undefinableOk,
   undefinedOk,
-  computeOk,
+  deriveOk,
   alwaysBad,
   arrayBad,
   bigintBad,
   booleanBad,
   choiceBad,
   dateBad,
-  deriveBad,
+  computeBad,
   enumBad,
   nullBad,
   nullableBad,
@@ -459,7 +465,7 @@ export const fixtures = {
   tupleBad,
   undefinableBad,
   undefinedBad,
-  computeBad,
+  deriveBad,
   nestedConforming,
   nestedNonconforming,
   extraFields,

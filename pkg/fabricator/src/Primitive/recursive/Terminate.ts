@@ -108,7 +108,7 @@ function terminateAt(schema: any, path: ReadonlyArray<string>): AnySchema {
     }
 
     /**
-     * Declines like `object.omittable` — here, where no compute field reads
+     * Declines like `object.omittable` — here, where no derived field reads
      * this version. The `object` case below handles a version one does read.
      */
     case "object.partial": {
@@ -123,7 +123,7 @@ function terminateAt(schema: any, path: ReadonlyArray<string>): AnySchema {
       const read = readVersions(s[Meta].stages);
 
       /**
-       * An `object.partial` version a compute field from before `T.partial`
+       * An `object.partial` version a derived field from before `T.partial`
        * reads is fabricated whether or not it is emitted
        * (`object/Fabricator.ts`), so it cannot decline: the entry it wraps is
        * terminated as a required field would be. One read only as emitted is
@@ -180,10 +180,10 @@ function terminateAt(schema: any, path: ReadonlyArray<string>): AnySchema {
     /**
      * `to` is left alone even when it contains `self`: it only declares the
      * result's type and is never dispatched, so it cannot recurse. Unlike
-     * `object.compute`'s `source`, nothing here needs to throw.
+     * `object.derive`'s `source`, nothing here needs to throw.
      */
-    case "derive": {
-      const s = schema as Primitive.derive.Schema;
+    case "compute": {
+      const s = schema as Primitive.compute.Schema;
       return withMeta(s, {
         ...s[Meta],
         from: s[Meta].from.map((item, i) =>
@@ -192,8 +192,8 @@ function terminateAt(schema: any, path: ReadonlyArray<string>): AnySchema {
       });
     }
 
-    case "object.compute": {
-      const s = schema as Primitive.object.compute.Schema<any, any>;
+    case "object.derive": {
+      const s = schema as Primitive.object.derive.Schema<any, any>;
       if (containsSelf(s[Meta].source)) {
         throw new FabricatorError.UnterminableRecursiveError([
           ...path,
@@ -289,13 +289,13 @@ function containsSelf(schema: any): boolean {
       return s[Meta].items.some((item) => containsSelf(item));
     }
 
-    case "derive": {
-      const s = schema as Primitive.derive.Schema;
+    case "compute": {
+      const s = schema as Primitive.compute.Schema;
       return s[Meta].from.some((item) => containsSelf(item));
     }
 
-    case "object.compute": {
-      const s = schema as Primitive.object.compute.Schema<any, any>;
+    case "object.derive": {
+      const s = schema as Primitive.object.derive.Schema<any, any>;
       return containsSelf(s[Meta].source);
     }
 

@@ -57,7 +57,7 @@ type Body = Primitive.object.Core<{
   tup: Primitive.tuple.Core<readonly [SelfCore, Primitive.number.Core]>;
   rec: Primitive.record.Core<Primitive.string.Core, SelfCore>;
   cho: Primitive.choice.Core<readonly [readonly [1, SelfCore]]>;
-  der: Primitive.derive.Core<readonly [Primitive.number.Core], SelfCore>;
+  der: Primitive.compute.Core<readonly [Primitive.number.Core], SelfCore>;
   nul: Primitive.nullable.Core<SelfCore>;
   nsh: Primitive.nullish.Core<SelfCore>;
   und: Primitive.undefinable.Core<SelfCore>;
@@ -132,7 +132,7 @@ export type UnchangedAssertions = [
   Expect<
     Equals<
       Fabricated<
-        Primitive.derive.Core<
+        Primitive.compute.Core<
           readonly [Primitive.number.Core],
           Primitive.string.Core
         >

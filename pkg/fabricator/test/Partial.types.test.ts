@@ -16,10 +16,10 @@ const User = T.object({
   last: T.string.whereby({ length: { max: 8 } }),
   nick: T.omittable(T.always("n")),
   note: T.optional(T.always("o")),
-}).refine(({ compute }) => ({
-  name: compute(T.string)
+}).derive(({ derive }) => ({
+  name: derive(T.string)
     .from(["first", "last"])
-    .as(({ fabricated }) => `${fabricated.first} ${fabricated.last}`),
+    .as(({ first, last }) => `${first} ${last}`),
 }));
 
 const every = T.partial(User);
@@ -27,36 +27,38 @@ const some = T.partial(User, ["last", "name"]);
 const rebased = every.rebase({ first: T.always("Ada") });
 
 /**
- * A computed field added after `T.partial` reads the object as it is emitted,
- * so every key that may be left out is optional to it.
+ * A derived field added after `T.partial` reads the object as it is emitted, so
+ * every key that may be left out is optional to it.
  */
-every.refine(({ compute }) => ({
-  initial: compute(T.string)
+every.derive(({ derive }) => ({
+  initial: derive(T.string)
     .from(["first", "nick", "note"])
-    .as(({ fabricated }) => {
+    .as((input) => {
       const narrowed: Expect<
         Equals<
-          Flat<typeof fabricated>,
+          Flat<typeof input>,
           { first?: string; nick?: "n"; note?: "o" | undefined }
         >
       > = true;
       void narrowed;
-      return fabricated.first ?? "";
+      return input.first ?? "";
     }),
-  whole: compute(T.string).as(({ fabricated }) => {
-    const whole: Expect<
-      Equals<Flat<typeof fabricated>, Flat<Fabricated<typeof every>>>
-    > = true;
-    void whole;
-    return fabricated.name ?? "";
-  }),
+  whole: derive(T.string)
+    .from(["id", "first", "last", "nick", "note", "name"])
+    .as((input) => {
+      const whole: Expect<
+        Equals<Flat<typeof input>, Flat<Fabricated<typeof every>>>
+      > = true;
+      void whole;
+      return input.name ?? "";
+    }),
 }));
 
 /** The result's own value type still leaves those keys optional. */
-const refined = every.refine(({ compute }) => ({
-  initial: compute(T.string)
+const derived = every.derive(({ derive }) => ({
+  initial: derive(T.string)
     .from(["first"])
-    .as(({ fabricated }) => fabricated.first ?? ""),
+    .as(({ first }) => first ?? ""),
 }));
 
 export type Assertions = [
@@ -94,7 +96,7 @@ export type Assertions = [
   Expect<Equals<Flat<Fabricated<typeof rebased>>["name"], string | undefined>>,
   Expect<
     Equals<
-      Flat<Fabricated<typeof refined>>,
+      Flat<Fabricated<typeof derived>>,
       {
         id?: number;
         first?: string;
@@ -109,7 +111,7 @@ export type Assertions = [
 ];
 
 /**
- * A compute field from before `T.partial` still requires its inputs, so they
+ * A derived field from before `T.partial` still requires its inputs, so they
  * cannot be made optional again; one added after `T.partial` takes them as
  * optional, so they can.
  */
@@ -118,10 +120,10 @@ every.extend(() => ({ first: T.omittable(T.always("Ada")) }));
 // @ts-expect-error `name` requires `first`.
 every.rebase({ first: T.omittable(T.always("Ada")) });
 T.partial(T.object({ first: T.always("Ada") }))
-  .refine(({ compute }) => ({
-    initial: compute(T.string)
+  .derive(({ derive }) => ({
+    initial: derive(T.string)
       .from(["first"])
-      .as(({ fabricated }) => fabricated.first?.[0] ?? ""),
+      .as(({ first }) => first?.[0] ?? ""),
   }))
   .extend(() => ({ first: T.omittable(T.always("Ada")) }));
 
@@ -138,8 +140,8 @@ export function rejected(): void {
   every.override({ first: Omitted, name: "x" });
 
   const name = every[Meta].definition.name;
-  // @ts-expect-error A wrapped compute field is still a compute field.
+  // @ts-expect-error A wrapped derived field is still a derived field.
   T.object({ name });
-  // @ts-expect-error A wrapped compute field is still a compute field.
+  // @ts-expect-error A wrapped derived field is still a derived field.
   every.extend(({ base }) => ({ other: base.name }));
 }

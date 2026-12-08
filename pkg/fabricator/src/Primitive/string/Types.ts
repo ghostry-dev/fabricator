@@ -67,7 +67,7 @@ export type InputAdmits = {
 /**
  * JSON-Schema keywords for what the strings are, which adapters forward to
  * their target: `toTypeBox` to `Type.String(...)`, a future `toZod` to
- * `z.string()` refinements. Unlike a length they are not checked against what
+ * `z.string()` derivations. Unlike a length they are not checked against what
  * is drawn — like `.adapt`, the caller vouches that fabricated values match,
  * usually by fabricating through `.as(produce)`. A keyword left out keeps what
  * is admitted already.

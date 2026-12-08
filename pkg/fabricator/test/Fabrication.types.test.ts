@@ -29,11 +29,10 @@ const array = new Fabricator(
   T.array(T.always("x")).whereby({ length: { max: 2 } }),
 );
 const tuple = new Fabricator(T.tuple([T.always("x"), T.number]));
-const derivedSchema = T.derive({
-  to: T.string,
-  from: [T.always("hello"), T.string.as(() => "world")],
-}).as((parts) => parts.join(":"));
-const derived = new Fabricator(derivedSchema);
+const computedSchema = T.compute(T.string)
+  .from([T.always("hello"), T.string.as(() => "world")])
+  .as((parts) => parts.join(":"));
+const computed = new Fabricator(computedSchema);
 /**
  * All four key shapes a `record` can take. The split its `Fabricated` makes is
  * _open keyspace vs. finite one_, not string vs. symbol — so the mixed `string
@@ -125,13 +124,15 @@ const nullable = new Fabricator(T.nullable(T.always("x")));
 const nullish = new Fabricator(T.nullish(T.always("x")));
 
 /**
- * A refined object's Schema, asserted here pre-`build()` via `Fabricated` (a
- * computed field's type is readable straight off the Schema without building
- * it). See the `test("a .refine()-computed field builds and fabricates ...")`
- * block below for the built/fabricated runtime behavior.
+ * A derived object's Schema, asserted here pre-`build()` via `Fabricated` (a
+ * derived field's type is readable straight off the Schema without building
+ * it). See the `test("a derived field builds and fabricates ...")` block below
+ * for the built/fabricated runtime behavior.
  */
-const refinedSchema = T.object({ id: T.always(1) }).refine(({ compute }) => ({
-  refined: compute(T.date).as(({ fabricated }) => new Date(fabricated.id)),
+const derivedSchema = T.object({ id: T.always(1) }).derive(({ derive }) => ({
+  derived: derive(T.date)
+    .from(["id"])
+    .as(({ id }) => new Date(id)),
 }));
 
 /* -------------------------------------------------------------------------- */
@@ -143,7 +144,7 @@ export type Assertions = [
   Expect<Equals<Fabrication<typeof always>, "hello">>,
   Expect<Extends<Fabrication<typeof array>, "x"[]>>,
   Expect<Equals<Fabrication<typeof tuple>, ["x", number]>>,
-  Expect<Equals<Fabrication<typeof derived>, string>>,
+  Expect<Equals<Fabrication<typeof computed>, string>>,
   /**
    * `resolve`'s first argument is the positional tuple of `from` values, not a
    * flattened union — the same arity-preserving shape `tuple.Fabricated`
@@ -151,7 +152,7 @@ export type Assertions = [
    */
   Expect<
     Equals<
-      Parameters<(typeof derivedSchema)[typeof Meta]["resolve"]>[0],
+      Parameters<(typeof computedSchema)[typeof Meta]["resolve"]>[0],
       ["hello", string]
     >
   >,
@@ -222,9 +223,9 @@ export type Assertions = [
   Expect<Equals<Fabrication<typeof nul>, null>>,
   Expect<Equals<Fabrication<typeof nullable>, "x" | null>>,
   Expect<Equals<Fabrication<typeof nullish>, "x" | null | undefined>>,
-  /** A computed key resolves to its source's type, not `unknown`. */
-  Expect<Extends<Fabricated<typeof refinedSchema>, { id: 1; refined: Date }>>,
-  Expect<Extends<{ id: 1; refined: Date }, Fabricated<typeof refinedSchema>>>,
+  /** A derived field resolves to its source's type, not `unknown`. */
+  Expect<Extends<Fabricated<typeof derivedSchema>, { id: 1; derived: Date }>>,
+  Expect<Extends<{ id: 1; derived: Date }, Fabricated<typeof derivedSchema>>>,
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -255,8 +256,10 @@ const choiceOfBuilt = new Fabricator(
   T.choice.uniform([element, T.always("y")]),
 );
 const nullableBuilt = new Fabricator(T.nullable(element));
-const derivedFromBuilt = new Fabricator(
-  T.derive({ to: T.string, from: [element] }).as(([e]) => e.a),
+const computedFromBuilt = new Fabricator(
+  T.compute(T.string)
+    .from([element])
+    .as(([e]) => e.a),
 );
 
 export type NestedFabricatorAssertions = [
@@ -279,7 +282,7 @@ export type NestedFabricatorAssertions = [
   Expect<Extends<Element | "y", Fabrication<typeof choiceOfBuilt>>>,
   Expect<Extends<Fabrication<typeof nullableBuilt>, Element | null>>,
   Expect<Extends<Element | null, Fabrication<typeof nullableBuilt>>>,
-  Expect<Equals<Fabrication<typeof derivedFromBuilt>, string>>,
+  Expect<Equals<Fabrication<typeof computedFromBuilt>, string>>,
   /** Read directly, not only through a composite. */
   Expect<Extends<Fabricated<typeof element>, Element>>,
   Expect<Extends<Element, Fabricated<typeof element>>>,
@@ -303,7 +306,7 @@ export type LocalFabricationAssertions = [
   Expect<Equals<Primitive.always.Fabrication<typeof always>, "hello">>,
   Expect<Extends<Primitive.array.Fabrication<typeof array>, "x"[]>>,
   Expect<Equals<Primitive.tuple.Fabrication<typeof tuple>, ["x", number]>>,
-  Expect<Equals<Primitive.derive.Fabrication<typeof derived>, string>>,
+  Expect<Equals<Primitive.compute.Fabrication<typeof computed>, string>>,
   Expect<Extends<Primitive.object.Fabrication<typeof object>, { a: 1 }>>,
   Expect<Extends<{ a: 1 }, Primitive.object.Fabrication<typeof object>>>,
 ];
@@ -314,7 +317,7 @@ export type LocalFabricationAssertions = [
  * still structurally satisfy the bare, unparameterized
  * `Primitive.object.Fabricator` — the same `$Fabricator extends Fabricator`
  * constraint every kind-local `Fabrication` helper relies on.
- * `Schema.refine`/`.extend`/`.from` all use `$Definition` contravariantly, so
+ * `Schema.derive`/`.extend`/`.from` all use `$Definition` contravariantly, so
  * adding a field whose type depends on `$Definition` (like `.schema` or
  * `.from`) risks silently breaking this — see `object/Core.ts`'s `Fabricator`
  * doc comment for the `{ [Meta]: Meta<any> }` default that keeps it working.
@@ -326,7 +329,7 @@ export type FromDoesNotBreakBareFabricatorAssertions = [
 /* -------------------------------------------------------------------------- */
 /*  The core invariant this architecture rests on: a Schema — bare, or fully  */
 /*  configured via `.whereby(...)` — never has `.fabricate()` until it is     */
-/*  explicitly passed to `build()`. `object`/`array`/`.extend()`/`.refine()`  */
+/*  explicitly passed to `build()`. `object`/`array`/`.extend()`/`.derive()`  */
 /*  never produce one either, only ever more Schema.                          */
 /* -------------------------------------------------------------------------- */
 
@@ -361,19 +364,19 @@ test("primitive Fabrication resolutions typecheck", () => {
   expect([null, undefined, "x"]).toContain(nullish.fabricate());
 });
 
-test("a .refine()-computed field builds and fabricates against its siblings", () => {
-  const built = new Fabricator(refinedSchema);
+test("a derived field builds and fabricates against its siblings", () => {
+  const built = new Fabricator(derivedSchema);
   const fabricated = built.fabricate();
 
   expect(fabricated.id).toBe(1);
-  expect(fabricated.refined).toBeInstanceOf(Date);
-  expect(fabricated.refined.getTime()).toBe(new Date(fabricated.id).getTime());
+  expect(fabricated.derived).toBeInstanceOf(Date);
+  expect(fabricated.derived.getTime()).toBe(new Date(fabricated.id).getTime());
 });
 
 test("every composite kind's built Fabricator carries [Children]; recursive's carries none", () => {
   expect(array[Children]).toBeDefined();
   expect(tuple[Children]).toHaveLength(2);
-  expect(derived[Children]).toHaveLength(2);
+  expect(computed[Children]).toHaveLength(2);
   expect(choice[Children]).toHaveLength(2);
   expect(object[Children]).toBeDefined();
   expect(stringRecord[Children]).toHaveProperty("key");
@@ -409,12 +412,14 @@ test("a built Fabricator nested in a composite fabricates like its .schema would
   expect(tupleOfBuilt.fabricate()).toEqual([{ a: "x", b: 1 }, "y"]);
   expect([{ a: "x", b: 1 }, "y"]).toContainEqual(choiceOfBuilt.fabricate());
   expect([{ a: "x", b: 1 }, null]).toContainEqual(nullableBuilt.fabricate());
-  expect(derivedFromBuilt.fabricate()).toBe("x");
+  expect(computedFromBuilt.fabricate()).toBe("x");
 });
 
-test("a compute source with no buildable recipe (e.g. bare T.string) still builds, since its value never comes from the source", () => {
-  const schema = T.object({ id: T.always(1) }).refine(({ compute }) => ({
-    sku: compute(T.string).as(({ fabricated }) => `SKU-${fabricated.id}`),
+test("a derived field's source with no buildable recipe (e.g. bare T.string) still builds, since its value never comes from the source", () => {
+  const schema = T.object({ id: T.always(1) }).derive(({ derive }) => ({
+    sku: derive(T.string)
+      .from(["id"])
+      .as(({ id }) => `SKU-${id}`),
   }));
 
   const fabricated = new Fabricator(schema).fabricate();

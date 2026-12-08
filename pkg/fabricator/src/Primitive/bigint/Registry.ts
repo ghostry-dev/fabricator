@@ -6,14 +6,14 @@ import type { Fabricated, InputWhereby, Whereby } from "./Types.ts";
 
 /**
  * `T.bigint`: a builder, not a Schema, since a bigint has no natural range to
- * draw. Named so a compute or derive source written as `T.bigint` prints as
- * this name — see AGENTS.md's "What an editor prints."
+ * draw. Named so a derived field's source or a `T.compute` target written as
+ * `T.bigint` prints as this name — see AGENTS.md's "What an editor prints."
  */
 type BigintRegistry = {
   /**
    * The builder carries the primitive's `[Kind]` so it can be named directly as
-   * a `compute` source — which derives its schema by kind — without first
-   * satisfying a `whereby`.
+   * a `derive` source or `T.compute` target — each of which takes its schema by
+   * kind — without first satisfying a `whereby`.
    */
   [Kind]: "bigint";
 
