@@ -14,9 +14,9 @@ import { isObjectOmittableSchema } from "./omittable/Schema.ts";
 import { isObjectOptionalSchema } from "./optional/Schema.ts";
 import {
   isObjectPartialSchema,
-  Schema as PartialSchema,
+  Schema as partialSchema,
 } from "./partial/Schema.ts";
-import { isObjectSchema, Schema } from "./Schema.ts";
+import { isObjectSchema, Schema, type ObjectSchema } from "./Schema.ts";
 import {
   firstStageOf,
   stageOf,
@@ -112,11 +112,11 @@ function make<
   allStages: Stages,
   order: ReadonlyArray<string>,
   adaptations?: $Adaptations | undefined,
-): Schema<$Definition, $Adaptations> {
+): ObjectSchema<$Definition, $Adaptations> {
   const stages = prune(allStages, order);
   const definition = toDefinition(stages, order) as $Definition;
 
-  const schema: Schema<$Definition, $Adaptations> = Schema({
+  const schema: ObjectSchema<$Definition, $Adaptations> = Schema({
     [Kind]: "object",
     [Meta]: { definition, stages },
     ...(adaptations ? { [Adaptation]: adaptations } : undefined),
@@ -393,7 +393,7 @@ export function rehydrate<
 >(schema: {
   [Meta]: ThisMeta<$Definition>;
   readonly [Adaptation]?: $Adaptations;
-}): Schema<$Definition, $Adaptations> {
+}): ObjectSchema<$Definition, $Adaptations> {
   const rehydrated = make<$Definition, $Adaptations>(
     schema[Meta].stages,
     Object.keys(schema[Meta].definition),
@@ -421,7 +421,7 @@ export function subset(
   source: Subsettable,
   keys: ReadonlyArray<string>,
   operation: "pick" | "omit",
-): Schema<any> {
+): ObjectSchema<any> {
   const { definition, stages } = source[Meta];
   const available = Object.keys(definition);
 
@@ -463,7 +463,7 @@ export function subset(
 export function partialize(
   source: Subsettable,
   keys: ReadonlyArray<string> | undefined,
-): Schema<any> {
+): ObjectSchema<any> {
   const { definition, stages } = source[Meta];
   const available = Object.keys(definition);
 
@@ -491,7 +491,7 @@ export function partialize(
       }
     }
 
-    wrapped[key] = PartialSchema({
+    wrapped[key] = partialSchema({
       [Kind]: "object.partial",
       [Meta]: {
         definition: entry,
@@ -507,7 +507,7 @@ export default <
   const $Definition extends Definition & PlainFields<$Definition>,
 >(
   definition: $Definition,
-): Schema<$Definition> => {
+): ObjectSchema<$Definition> => {
   const fields = normalizeFields(definition, "object");
   return make<$Definition>([fields], Object.keys(fields));
 };

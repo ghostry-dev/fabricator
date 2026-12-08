@@ -59,8 +59,13 @@ export interface Core<
   [Kind]: "nullable";
   [Meta]: Meta<$Definition>;
   bindings?: unknown[];
-  readonly [Produces]?: Produced<
-    Fabricated<$Definition, NonNullable<this["bindings"]>>
-  >;
+  /**
+   * {@link Fabricated}, written out so an editor prints `string | null` rather
+   * than this kind's alias — see AGENTS.md's "What an editor prints."
+   */
+  readonly [Produces]?: Produced<FabricatedBy<
+    $Definition,
+    NonNullable<this["bindings"]>
+  > | null>;
   readonly [Adaptation]?: $Adaptations;
 }

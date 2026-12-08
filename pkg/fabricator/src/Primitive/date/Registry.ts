@@ -1,4 +1,3 @@
-import type { Adaptations } from "../../Adapter/Types.ts";
 import {
   assertNonemptyDiscrete,
   epochBound,
@@ -13,7 +12,7 @@ import {
 } from "../../Types.ts";
 import { toRedraws, type Redraws } from "../../Unique/Strategy.ts";
 import { unboundedEpoch } from "./Defaults.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type DateSchema } from "./Schema.ts";
 import type {
   Fabricated,
   InputFutureWhereby,
@@ -25,43 +24,54 @@ import type {
   Whereby,
 } from "./Types.ts";
 
-type ThisRegistry = Schema<{}, Adaptations> & {
+/**
+ * `T.date`: a `date` schema that is still a builder. Named, as each of its
+ * nested registries is, so a field holding one prints as this name rather than
+ * as an expanded intersection — see AGENTS.md's "What an editor prints."
+ */
+type DateRegistry = DateSchema<{}> & {
   /**
    * A `Date` drawn from `[min, max]`. Either end may be omitted: `min` defaults
    * to the earliest representable instant and `max` to the latest. Pass a
    * `distribution` to shape how values cluster within the range; without one,
    * every instant is equally likely.
    */
-  whereby: (whereby: InputWhereby) => Schema<{ whereby: Whereby }>;
+  whereby: (whereby: InputWhereby) => DateSchema<{ whereby: Whereby }>;
 
   /**
    * Any `Date` from the earliest representable instant up to the present
    * moment.
    */
-  past: Schema<{ mode: "past" }> & {
-    /**
-     * A past `Date` drawn from `[min, now]`. `min` defaults to the earliest
-     * representable instant. The implicit `now` end stays inclusive. Pass a
-     * `distribution` to shape how values cluster within the range; without one,
-     * every instant is equally likely.
-     */
-    whereby: (
-      whereby: InputPastWhereby,
-    ) => Schema<{ mode: "past"; whereby: Whereby }>;
-  };
+  past: PastDateRegistry;
 
   /** Any `Date` from the present moment up to the latest representable instant. */
-  future: Schema<{ mode: "future" }> & {
-    /**
-     * A future `Date` drawn from `[now, max]`. `max` defaults to the latest
-     * representable instant. The implicit `now` end stays inclusive. Pass a
-     * `distribution` to shape how values cluster within the range; without one,
-     * every instant is equally likely.
-     */
-    whereby: (
-      whereby: InputFutureWhereby,
-    ) => Schema<{ mode: "future"; whereby: Whereby }>;
-  };
+  future: FutureDateRegistry;
+};
+
+/** `T.date.past`. */
+type PastDateRegistry = DateSchema<{ mode: "past" }> & {
+  /**
+   * A past `Date` drawn from `[min, now]`. `min` defaults to the earliest
+   * representable instant. The implicit `now` end stays inclusive. Pass a
+   * `distribution` to shape how values cluster within the range; without one,
+   * every instant is equally likely.
+   */
+  whereby: (
+    whereby: InputPastWhereby,
+  ) => DateSchema<{ mode: "past"; whereby: Whereby }>;
+};
+
+/** `T.date.future`. */
+type FutureDateRegistry = DateSchema<{ mode: "future" }> & {
+  /**
+   * A future `Date` drawn from `[now, max]`. `max` defaults to the latest
+   * representable instant. The implicit `now` end stays inclusive. Pass a
+   * `distribution` to shape how values cluster within the range; without one,
+   * every instant is equally likely.
+   */
+  whereby: (
+    whereby: InputFutureWhereby,
+  ) => DateSchema<{ mode: "future"; whereby: Whereby }>;
 };
 
 /**
@@ -70,7 +80,7 @@ type ThisRegistry = Schema<{}, Adaptations> & {
  * getters for the same reason — see AGENTS.md's "Registry entries are
  * getters."
  */
-function registry(): ThisRegistry {
+function registry(): DateRegistry {
   return {
     /**
      * Keep `[Produces]` and `[Adaptation]` assigned here — see AGENTS.md's
@@ -82,7 +92,7 @@ function registry(): ThisRegistry {
       [Kind]: "date",
       [Meta]: {},
       [Produces]: undefined as unknown as Produced<Fabricated>,
-      [Adaptation]: undefined as unknown as Adaptations,
+      [Adaptation]: undefined as unknown as {},
     }),
 
     whereby: (whereby: InputWhereby) =>
@@ -125,7 +135,8 @@ function registry(): ThisRegistry {
 
 export default registry;
 
-type UniqueRegistry = Schema<{ unique: true }, Adaptations> & {
+/** `T.unique.date`, named for the reason {@link DateRegistry} is. */
+type UniqueDateRegistry = DateSchema<{ unique: true }> & {
   /**
    * A `Date` the built Fabricator never repeats, drawn from `[min, max]` like
    * `T.date.whereby`. Instants are whole milliseconds, so a uniform range is
@@ -136,21 +147,27 @@ type UniqueRegistry = Schema<{ unique: true }, Adaptations> & {
    */
   whereby: (
     whereby: InputUniqueWhereby,
-  ) => Schema<{ unique: true; whereby: Whereby }>;
+  ) => DateSchema<{ unique: true; whereby: Whereby }>;
 
   /** A past `Date` the built Fabricator never repeats. */
-  past: Schema<{ mode: "past"; unique: true }> & {
-    whereby: (
-      whereby: InputUniquePastWhereby,
-    ) => Schema<{ mode: "past"; unique: true; whereby: Whereby }>;
-  };
+  past: UniquePastDateRegistry;
 
   /** A future `Date` the built Fabricator never repeats. */
-  future: Schema<{ mode: "future"; unique: true }> & {
-    whereby: (
-      whereby: InputUniqueFutureWhereby,
-    ) => Schema<{ mode: "future"; unique: true; whereby: Whereby }>;
-  };
+  future: UniqueFutureDateRegistry;
+};
+
+/** `T.unique.date.past`. */
+type UniquePastDateRegistry = DateSchema<{ mode: "past"; unique: true }> & {
+  whereby: (
+    whereby: InputUniquePastWhereby,
+  ) => DateSchema<{ mode: "past"; unique: true; whereby: Whereby }>;
+};
+
+/** `T.unique.date.future`. */
+type UniqueFutureDateRegistry = DateSchema<{ mode: "future"; unique: true }> & {
+  whereby: (
+    whereby: InputUniqueFutureWhereby,
+  ) => DateSchema<{ mode: "future"; unique: true; whereby: Whereby }>;
 };
 
 /**
@@ -158,14 +175,14 @@ type UniqueRegistry = Schema<{ unique: true }, Adaptations> & {
  * installs it as a getter for the same reason `T.date` is one. `past` and
  * `future` are getters here too.
  */
-export function unique(): UniqueRegistry {
+export function unique(): UniqueDateRegistry {
   return {
     /** See {@link registry} on why both are assigned. */
     ...Schema({
       [Kind]: "date",
       [Meta]: { unique: true },
       [Produces]: undefined as unknown as Produced<Fabricated>,
-      [Adaptation]: undefined as unknown as Adaptations,
+      [Adaptation]: undefined as unknown as {},
     }),
 
     whereby: (whereby: InputUniqueWhereby) =>

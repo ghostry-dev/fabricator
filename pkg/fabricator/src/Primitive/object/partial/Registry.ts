@@ -1,5 +1,5 @@
 import { partialize } from "../Registry.ts";
-import type { Schema } from "../Schema.ts";
+import type { ObjectSchema } from "../Schema.ts";
 import type { DefinitionOf, Partialized, Subsettable } from "../Types.ts";
 
 /**
@@ -17,6 +17,10 @@ export default function partial<
 >(
   source: $Source,
   keys?: $Keys,
-): Schema<Partialized<DefinitionOf<$Source>, $Keys[number]>> {
+): ObjectSchema<{
+  [$K in keyof DefinitionOf<$Source>]: $K extends $Keys[number]
+    ? Partialized<DefinitionOf<$Source>[$K]>
+    : DefinitionOf<$Source>[$K];
+}> {
   return partialize(source, keys);
 }

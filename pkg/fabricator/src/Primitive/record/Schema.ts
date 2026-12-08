@@ -31,7 +31,7 @@ export interface Schema<
    */
   as: (
     produce: Produce<Fabricated<$Key, $Value>>,
-  ) => Schema<$Key, $Value, $Adaptations>;
+  ) => RecordSchema<$Key, $Value, $Adaptations>;
 
   /**
    * State what adapters admit for this schema, widening what `whereby` draws —
@@ -39,7 +39,7 @@ export interface Schema<
    * fabricates `[minTried >= 1 ? 1 : 0, size.max]` entries, since colliding
    * keys collapse; a unique record its drawn `size`.
    */
-  admits: (admitted: InputAdmits) => Schema<$Key, $Value, $Adaptations>;
+  admits: (admitted: InputAdmits) => RecordSchema<$Key, $Value, $Adaptations>;
 
   /**
    * Check that this schema's fabricated value type is assignable to `$Target`.
@@ -48,7 +48,7 @@ export interface Schema<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Fabricated<$Key, $Value>, $Target>,
-  ): Schema<$Key, $Value, $Adaptations>;
+  ): RecordSchema<$Key, $Value, $Adaptations>;
 
   /**
    * Override what this schema maps to in one or more external schema libraries
@@ -62,14 +62,25 @@ export interface Schema<
   >(
     adapter: $Adapter,
     produce: (
-      adapting: Adapting<Schema<$Key, $Value, $Adaptations>>,
+      adapting: Adapting<RecordSchema<$Key, $Value, $Adaptations>>,
     ) => $Returnable,
-  ) => Schema<
+  ) => RecordSchema<
     $Key,
     $Value,
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
+
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for a `record` schema. Every type position outside this alias names it rather
+ * than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type RecordSchema<
+  $Key extends Key = Key,
+  $Value extends Value = Value,
+  $Adaptations extends Adaptations = {},
+> = Schema<$Key, $Value, $Adaptations>;
 
 export function Schema<
   $Key extends Key,
@@ -77,7 +88,7 @@ export function Schema<
   $Adaptations extends Adaptations = {},
 >(
   schema: Core<$Key, $Value, $Adaptations>,
-): Schema<$Key, $Value, $Adaptations> {
+): RecordSchema<$Key, $Value, $Adaptations> {
   return {
     ...schema,
     [Kind]: "record",

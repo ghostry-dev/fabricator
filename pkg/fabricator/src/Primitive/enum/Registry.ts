@@ -1,7 +1,7 @@
 import { assertDrawableWeights } from "../../Distribution/index.ts";
 import { FabricatorError } from "../../Error/index.ts";
 import { Kind, Meta } from "../../Types.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type EnumSchema } from "./Schema.ts";
 import type { Item, Items } from "./Types.ts";
 
 /**
@@ -57,7 +57,7 @@ function uniform<const $Items extends ReadonlyArray<Item>>(
   label: string,
   flag: Flag,
   items: $Items,
-): Schema<Weighted<$Items>> {
+): EnumSchema<Weighted<$Items>> {
   assertNonEmpty(label, items);
 
   /**
@@ -75,7 +75,7 @@ function weighted<const $Items extends Items>(
   label: string,
   flag: Flag,
   items: $Items,
-): Schema<$Items> {
+): EnumSchema<$Items> {
   assertNonEmpty(label, items);
   assertDrawableWeights(`${label}.weighted`, "member", items);
 
@@ -91,7 +91,7 @@ export default {
    */
   uniform: <const $Items extends ReadonlyArray<Item>>(
     items: $Items & NonEmpty<$Items>,
-  ): Schema<Weighted<$Items>> => uniform<$Items>("T.enum", {}, items),
+  ): EnumSchema<Weighted<$Items>> => uniform<$Items>("T.enum", {}, items),
 
   /**
    * Relative probability across members, given as `[weight, item]` pairs — the
@@ -103,7 +103,7 @@ export default {
    */
   weighted: <const $Items extends Items>(
     items: $Items & NonEmpty<$Items>,
-  ): Schema<$Items> => weighted<$Items>("T.enum", {}, items),
+  ): EnumSchema<$Items> => weighted<$Items>("T.enum", {}, items),
 };
 
 /**
@@ -117,7 +117,7 @@ export const unique = {
    */
   uniform: <const $Items extends ReadonlyArray<Item>>(
     items: $Items & NonEmpty<$Items>,
-  ): Schema<Weighted<$Items>> =>
+  ): EnumSchema<Weighted<$Items>> =>
     uniform<$Items>("T.unique.enum", { unique: true }, items),
 
   /**
@@ -127,6 +127,6 @@ export const unique = {
    */
   weighted: <const $Items extends Items>(
     items: $Items & NonEmpty<$Items>,
-  ): Schema<$Items> =>
+  ): EnumSchema<$Items> =>
     weighted<$Items>("T.unique.enum", { unique: true }, items),
 };

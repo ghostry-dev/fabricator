@@ -2,7 +2,7 @@ import { assertDrawableWeights } from "../../Distribution/index.ts";
 import { FabricatorError } from "../../Error/index.ts";
 import { toSchema } from "../../Schema/Core.ts";
 import { Kind, Meta } from "../../Types.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type ChoiceSchema } from "./Schema.ts";
 import type { Item, Items } from "./Types.ts";
 
 /**
@@ -53,7 +53,7 @@ export default {
    */
   uniform: <const $Items extends ReadonlyArray<Item>>(
     items: $Items & NonEmpty<$Items>,
-  ): Schema<Weighted<$Items>> => {
+  ): ChoiceSchema<Weighted<$Items>> => {
     assertNonEmpty(items);
 
     /**
@@ -76,7 +76,7 @@ export default {
    */
   weighted: <const $Items extends Items>(
     items: $Items & NonEmpty<$Items>,
-  ): Schema<$Items> => {
+  ): ChoiceSchema<$Items> => {
     assertNonEmpty(items);
     assertDrawableWeights("T.choice.weighted", "option", items);
 

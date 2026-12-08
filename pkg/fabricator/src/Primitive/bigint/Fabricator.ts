@@ -10,12 +10,12 @@ import type { Trace } from "../../Random/Types.ts";
 import { Claim, Kind, Meta, type Adaptation } from "../../Types.ts";
 import { toBigintStrategy } from "../../Unique/Distinct.ts";
 import { toLifetimeScope } from "../../Unique/Strategy.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type BigintSchema } from "./Schema.ts";
 import type { Fabricated, Meta as ThisMeta } from "./Types.ts";
 
-export type Fabrication<_ extends Fabricator> = Fabricated;
+export type Fabrication<_ extends BigintFabricator> = Fabricated;
 
-export type Fabricator<
+export type BigintFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta },
 > = NaiveFabricator<Fabricated> & {
   [Kind]: "bigint";
@@ -24,10 +24,12 @@ export type Fabricator<
   readonly [Adaptation]?: AdaptationsOf<$Schema>;
   /** Present on a `T.unique.bigint` only — see `Types.ts`'s `Claim`. */
   readonly [Claim]?: (value: unknown) => void;
-  schema: Schema<$Schema[typeof Meta], AdaptationsOf<$Schema>>;
+  schema: BigintSchema<$Schema[typeof Meta], AdaptationsOf<$Schema>>;
 };
 
-export function Fabricator(context: FabricatorContext<Schema>): Fabricator {
+export function Fabricator(
+  context: FabricatorContext<BigintSchema>,
+): BigintFabricator {
   const { schema, algorithm, trace, exhaustion } = context;
   const meta = schema[Meta];
   const rehydrated = Schema(schema);

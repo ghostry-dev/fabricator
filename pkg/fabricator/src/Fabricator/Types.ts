@@ -162,31 +162,31 @@ export type AsFabricator<$Schema> =
    * (see its structural `[Meta].definition` check).
    */
   $Schema extends Primitive.object.Core
-    ? Primitive.object.Fabricator<$Schema> :
+    ? Primitive.object.ObjectFabricator<$Schema> :
 
   $Schema extends Primitive.object.compute.Core<infer $Fabricated, infer $Source>
-    ? Primitive.object.compute.Fabricator<$Fabricated, $Source, AdaptationsOf<$Schema>> :
+    ? Primitive.object.compute.ComputeFabricator<$Fabricated, $Source, AdaptationsOf<$Schema>> :
 
   $Schema extends Primitive.object.omittable.Core
-    ? Primitive.object.omittable.Fabricator<$Schema> :
+    ? Primitive.object.omittable.OmittableFabricator<$Schema> :
 
   $Schema extends Primitive.object.optional.Core
-    ? Primitive.object.optional.Fabricator<$Schema> :
+    ? Primitive.object.optional.OptionalFabricator<$Schema> :
 
   $Schema extends Primitive.object.partial.Core
-    ? Primitive.object.partial.Fabricator<$Schema> :
+    ? Primitive.object.partial.PartialFabricator<$Schema> :
 
   $Schema extends Primitive.array.Core
-    ? Primitive.array.Fabricator<$Schema> :
+    ? Primitive.array.ArrayFabricator<$Schema> :
 
   $Schema extends Primitive.opaque.Core
-    ? Primitive.opaque.Fabricator<$Schema> :
+    ? Primitive.opaque.OpaqueFabricator<$Schema> :
 
   $Schema extends Primitive.record.Core
-    ? Primitive.record.Fabricator<$Schema> :
+    ? Primitive.record.RecordFabricator<$Schema> :
 
   $Schema extends Primitive.recursive.Core
-    ? Primitive.recursive.Fabricator<$Schema> :
+    ? Primitive.recursive.RecursiveFabricator<$Schema> :
 
   /**
    * `self` is never independently built in ordinary use — it only ever
@@ -195,55 +195,55 @@ export type AsFabricator<$Schema> =
    * (unbound) is the same default `self.Core` itself falls back to.
    */
   $Schema extends Primitive.recursive.self.Core
-    ? Primitive.recursive.self.Fabricator<[]> :
+    ? Primitive.recursive.self.SelfFabricator<[]> :
 
   $Schema extends Primitive.tuple.Core
-    ? Primitive.tuple.Fabricator<$Schema> :
+    ? Primitive.tuple.TupleFabricator<$Schema> :
 
   $Schema extends Primitive.derive.Core
-    ? Primitive.derive.Fabricator<$Schema> :
+    ? Primitive.derive.DeriveFabricator<$Schema> :
 
   $Schema extends Primitive.always.Core
-    ? Primitive.always.Fabricator<$Schema> :
+    ? Primitive.always.AlwaysFabricator<$Schema> :
 
   $Schema extends Primitive.bigint.Core
-    ? Primitive.bigint.Fabricator<$Schema> :
+    ? Primitive.bigint.BigintFabricator<$Schema> :
 
   $Schema extends Primitive.boolean.Core
-    ? Primitive.boolean.Fabricator<$Schema> :
+    ? Primitive.boolean.BooleanFabricator<$Schema> :
 
   $Schema extends Primitive.choice.Core
-    ? Primitive.choice.Fabricator<$Schema> :
+    ? Primitive.choice.ChoiceFabricator<$Schema> :
 
   $Schema extends Primitive.enum.Core
-    ? Primitive.enum.Fabricator<$Schema> :
+    ? Primitive.enum.EnumFabricator<$Schema> :
 
   $Schema extends Primitive.date.Core
-    ? Primitive.date.Fabricator<$Schema> :
+    ? Primitive.date.DateFabricator<$Schema> :
 
   $Schema extends Primitive.number.Core
-    ? Primitive.number.Fabricator<$Schema> :
+    ? Primitive.number.NumberFabricator<$Schema> :
 
   $Schema extends Primitive.string.Core
-    ? Primitive.string.Fabricator<$Schema> :
+    ? Primitive.string.StringFabricator<$Schema> :
 
   $Schema extends Primitive.symbol.Core
-    ? Primitive.symbol.Fabricator<$Schema> :
+    ? Primitive.symbol.SymbolFabricator<$Schema> :
 
   $Schema extends Primitive.undefined.Core
-    ? Primitive.undefined.Fabricator<$Schema> :
+    ? Primitive.undefined.UndefinedFabricator<$Schema> :
 
   $Schema extends Primitive.undefinable.Core
-    ? Primitive.undefinable.Fabricator<$Schema> :
+    ? Primitive.undefinable.UndefinableFabricator<$Schema> :
 
   $Schema extends Primitive.null.Core
-    ? Primitive.null.Fabricator<$Schema> :
+    ? Primitive.null.NullFabricator<$Schema> :
 
   $Schema extends Primitive.nullable.Core
-    ? Primitive.nullable.Fabricator<$Schema> :
+    ? Primitive.nullable.NullableFabricator<$Schema> :
 
   $Schema extends Primitive.nullish.Core
-    ? Primitive.nullish.Fabricator<$Schema> :
+    ? Primitive.nullish.NullishFabricator<$Schema> :
 
   $Schema extends { readonly [Produces]?: Produced<unknown> }
     ? Fabricator<Fabricated<$Schema>> :

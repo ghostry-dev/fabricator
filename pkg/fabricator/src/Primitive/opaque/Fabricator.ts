@@ -6,17 +6,17 @@ import type {
 import type { Trace } from "../../Random/Types.ts";
 import { toStreamFromTrace } from "../../Random/index.ts";
 import { Kind, Meta, type Adaptation } from "../../Types.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type OpaqueSchema } from "./Schema.ts";
 import type { Fabricated, Meta as ThisMeta } from "./Types.ts";
 
-export type Fabrication<$Fabricator extends Fabricator> =
-  $Fabricator extends Fabricator<infer $Schema>
+export type Fabrication<$Fabricator extends OpaqueFabricator> =
+  $Fabricator extends OpaqueFabricator<infer $Schema>
     ? $Schema[typeof Meta] extends ThisMeta<infer $T>
       ? Fabricated<$T>
       : never
     : never;
 
-export type Fabricator<
+export type OpaqueFabricator<
   $Schema extends { [Meta]: ThisMeta<any> } = { [Meta]: ThisMeta },
 > = NaiveFabricator<
   $Schema[typeof Meta] extends ThisMeta<infer $T> ? Fabricated<$T> : never
@@ -26,13 +26,13 @@ export type Fabricator<
   readonly trace: Trace;
   readonly [Adaptation]?: AdaptationsOf<$Schema>;
   schema: $Schema[typeof Meta] extends ThisMeta<infer $T>
-    ? Schema<$T, AdaptationsOf<$Schema>>
+    ? OpaqueSchema<$T, AdaptationsOf<$Schema>>
     : never;
 };
 
 export function Fabricator<$T>(
-  context: FabricatorContext<Schema<$T>>,
-): Fabricator<Schema<$T>> {
+  context: FabricatorContext<OpaqueSchema<$T>>,
+): OpaqueFabricator<OpaqueSchema<$T>> {
   const { schema, algorithm, trace } = context;
   const meta = schema[Meta];
 

@@ -38,7 +38,7 @@ export interface Schema<
    */
   as: (
     produce: Produce<Resolved<$Definition>>,
-  ) => Schema<$Definition, $Adaptations>;
+  ) => OmittableSchema<$Definition, $Adaptations>;
 
   /**
    * Check that this schema's fabricated value type is assignable to `$Target`.
@@ -49,7 +49,7 @@ export interface Schema<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Fabricated<$Definition>, $Target>,
-  ): Schema<$Definition, $Adaptations>;
+  ): OmittableSchema<$Definition, $Adaptations>;
 
   /**
    * Reweight the built-in presence roll. Keys are optional — an omitted key
@@ -60,7 +60,7 @@ export interface Schema<
    * into previous weights rather than replacing them, the same layering
    * `.as(...)` uses for `produce`.
    */
-  weighted: (weights: Weights) => Schema<$Definition, $Adaptations>;
+  weighted: (weights: Weights) => OmittableSchema<$Definition, $Adaptations>;
 
   /**
    * Override what this schema maps to in one or more external schema libraries
@@ -72,18 +72,30 @@ export interface Schema<
   >(
     adapter: $Adapter,
     produce: (
-      adapting: Adapting<Schema<$Definition, $Adaptations>>,
+      adapting: Adapting<OmittableSchema<$Definition, $Adaptations>>,
     ) => $Returnable,
-  ) => Schema<
+  ) => OmittableSchema<
     $Definition,
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
 
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for a `object.omittable` schema. Every type position outside this alias names
+ * it rather than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type OmittableSchema<
+  $Definition extends Definition = Definition,
+  $Adaptations extends Adaptations = {},
+> = Schema<$Definition, $Adaptations>;
+
 export function Schema<
   $Definition extends Definition,
   $Adaptations extends Adaptations = {},
->(schema: Core<$Definition, $Adaptations>): Schema<$Definition, $Adaptations> {
+>(
+  schema: Core<$Definition, $Adaptations>,
+): OmittableSchema<$Definition, $Adaptations> {
   return {
     ...schema,
     [Kind]: "object.omittable",
@@ -106,6 +118,6 @@ export function Schema<
 
 export function isObjectOmittableSchema(
   candidate: AnySchema,
-): candidate is Schema {
+): candidate is OmittableSchema {
   return candidate[Kind] === "object.omittable";
 }

@@ -1,6 +1,6 @@
 import type { Produce } from "../../Random/Types.ts";
 import { Kind, Meta } from "../../Types.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type OpaqueSchema } from "./Schema.ts";
 
 /**
  * A value this library has no kind for — a `Map`, a `Set`, a `URL`, a class
@@ -11,6 +11,6 @@ import { Schema } from "./Schema.ts";
  * replays from a salt; see `Types.ts`'s `Produce`. No bare form and no `.as()`
  * — `produce` is the whole schema.
  */
-export default function <$T>(produce: Produce<$T>): Schema<$T> {
+export default function <$T>(produce: Produce<$T>): OpaqueSchema<$T> {
   return Schema({ [Kind]: "opaque", [Meta]: { produce } });
 }

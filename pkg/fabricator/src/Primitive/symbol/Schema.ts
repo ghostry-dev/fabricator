@@ -28,7 +28,7 @@ export interface Schema<
    * `key` forward, not discarding it, so a later `.as(...)` (or future
    * validation of `produce`) still has it to check against.
    */
-  as: (produce: Produce<Fabricated>) => Schema<$Meta, $Adaptations>;
+  as: (produce: Produce<Fabricated>) => SymbolSchema<$Meta, $Adaptations>;
 
   /**
    * Check that this schema's fabricated value type is assignable to `$Target`.
@@ -37,7 +37,7 @@ export interface Schema<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Fabricated, $Target>,
-  ): Schema<$Meta, $Adaptations>;
+  ): SymbolSchema<$Meta, $Adaptations>;
 
   /**
    * Override what this schema maps to in one or more external schema libraries
@@ -48,17 +48,29 @@ export interface Schema<
     $Returnable extends ReturnType<$Adapter["convert"]>,
   >(
     adapter: $Adapter,
-    produce: (adapting: Adapting<Schema<$Meta, $Adaptations>>) => $Returnable,
-  ) => Schema<
+    produce: (
+      adapting: Adapting<SymbolSchema<$Meta, $Adaptations>>,
+    ) => $Returnable,
+  ) => SymbolSchema<
     $Meta,
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
 
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for a `symbol` schema. Every type position outside this alias names it rather
+ * than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type SymbolSchema<
+  $Meta extends ThisMeta = ThisMeta,
+  $Adaptations extends Adaptations = {},
+> = Schema<$Meta, $Adaptations>;
+
 export function Schema<
   $Meta extends ThisMeta,
   $Adaptations extends Adaptations = {},
->(schema: Core<$Meta, $Adaptations>): Schema<$Meta, $Adaptations> {
+>(schema: Core<$Meta, $Adaptations>): SymbolSchema<$Meta, $Adaptations> {
   return {
     ...schema,
     [Kind]: "symbol",

@@ -4,7 +4,7 @@ import { toSchema } from "../../Schema/Core.ts";
 import type { Fabricated as FabricatedBy } from "../../Schema/Types.ts";
 import { Kind, Meta } from "../../Types.ts";
 import { toRedraws } from "../../Unique/Strategy.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type ArraySchema } from "./Schema.ts";
 import type {
   Definition,
   Fabricated,
@@ -13,7 +13,7 @@ import type {
   Whereby,
 } from "./Types.ts";
 
-type ThisRegistry<$Definition extends Definition> = {
+type ArrayRegistry<$Definition extends Definition> = {
   /**
    * An array of `definition`, repeated `length` times. `length` is a bare `N`
    * (exactly N) or `{ min?, max, distribution? }`. `min` defaults to inclusive
@@ -23,18 +23,18 @@ type ThisRegistry<$Definition extends Definition> = {
    * is drawn uniformly across the inclusive interval; `distribution` shapes
    * that draw the same way it does for `T.number.integer`.
    */
-  whereby: (whereby: InputWhereby) => Schema<$Definition>;
+  whereby: (whereby: InputWhereby) => ArraySchema<$Definition>;
 
   /**
    * An array whose production is `produce`, in full, instead of drawn element
    * by element.
    */
-  as: (produce: Produce<Fabricated<$Definition>>) => Schema<$Definition>;
+  as: (produce: Produce<Fabricated<$Definition>>) => ArraySchema<$Definition>;
 };
 
 export default function <const $Definition extends Definition>(
   definition: $Definition,
-): ThisRegistry<$Definition> {
+): ArrayRegistry<$Definition> {
   /**
    * Normalized at the _value_ level only (strips methods/`fabricate` so what's
    * actually stored is inert) — the `Schema<$Definition>` return type below is
@@ -45,7 +45,7 @@ export default function <const $Definition extends Definition>(
   const normalized = toSchema(definition) as $Definition;
 
   return {
-    whereby: (whereby: InputWhereby): Schema<$Definition> =>
+    whereby: (whereby: InputWhereby): ArraySchema<$Definition> =>
       Schema({
         [Kind]: "array",
         [Meta]: {
@@ -54,12 +54,12 @@ export default function <const $Definition extends Definition>(
         },
       }),
 
-    as: (produce: Produce<Fabricated<$Definition>>): Schema<$Definition> =>
+    as: (produce: Produce<Fabricated<$Definition>>): ArraySchema<$Definition> =>
       Schema({ [Kind]: "array", [Meta]: { produce, definition: normalized } }),
   };
 }
 
-type UniqueRegistry<$Definition extends Definition> = {
+type UniqueArrayRegistry<$Definition extends Definition> = {
   /**
    * An array of `definition` whose members are distinct within each array,
    * repeated `length` times as `T.array`'s is. A member drawn from a finite set
@@ -72,7 +72,7 @@ type UniqueRegistry<$Definition extends Definition> = {
    * objects by content. Other objects compare by identity; `.by(...)` says what
    * should be distinct instead.
    */
-  whereby: (whereby: InputUniqueWhereby) => Schema<$Definition>;
+  whereby: (whereby: InputUniqueWhereby) => ArraySchema<$Definition>;
 
   /**
    * Make members distinct by `key(member)` rather than by the whole member —
@@ -87,7 +87,7 @@ type UniqueRegistry<$Definition extends Definition> = {
    * draws repeat a key.
    */
   by: (key: (element: FabricatedBy<$Definition>) => unknown) => {
-    whereby: (whereby: InputUniqueWhereby) => Schema<$Definition>;
+    whereby: (whereby: InputUniqueWhereby) => ArraySchema<$Definition>;
   };
 };
 
@@ -98,13 +98,13 @@ type UniqueRegistry<$Definition extends Definition> = {
  */
 export function unique<const $Definition extends Definition>(
   definition: $Definition,
-): UniqueRegistry<$Definition> {
+): UniqueArrayRegistry<$Definition> {
   /** See the default export on why only the value is normalized. */
   const normalized = toSchema(definition) as $Definition;
 
   const whereby =
     (by: ((element: FabricatedBy<$Definition>) => unknown) | undefined) =>
-    (input: InputUniqueWhereby): Schema<$Definition> =>
+    (input: InputUniqueWhereby): ArraySchema<$Definition> =>
       Schema({
         [Kind]: "array",
         [Meta]: {

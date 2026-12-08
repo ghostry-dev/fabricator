@@ -320,7 +320,7 @@ export type LocalFabricationAssertions = [
  * doc comment for the `{ [Meta]: Meta<any> }` default that keeps it working.
  */
 export type FromDoesNotBreakBareFabricatorAssertions = [
-  Expect<Extends<typeof object, Primitive.object.Fabricator>>,
+  Expect<Extends<typeof object, Primitive.object.ObjectFabricator>>,
 ];
 
 /* -------------------------------------------------------------------------- */

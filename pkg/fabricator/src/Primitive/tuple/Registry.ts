@@ -1,11 +1,11 @@
 import { toSchema } from "../../Schema/Core.ts";
 import { Kind, Meta } from "../../Types.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type TupleSchema } from "./Schema.ts";
 import type { Items } from "./Types.ts";
 
 export default function <const $Items extends Items>(
   items: $Items,
-): Schema<$Items> {
+): TupleSchema<$Items> {
   /**
    * `.map()` itself only returns `Array<...>`, not the tuple-preserving
    * `$Items` — the `as unknown as $Items` hop is safe because the runtime shape

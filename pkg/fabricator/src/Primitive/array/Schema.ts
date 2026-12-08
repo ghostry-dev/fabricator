@@ -29,13 +29,13 @@ export interface Schema<
    */
   as: (
     produce: Produce<Fabricated<$Definition>>,
-  ) => Schema<$Definition, $Adaptations>;
+  ) => ArraySchema<$Definition, $Adaptations>;
 
   /**
    * State what adapters admit for this schema, widening what `whereby` draws —
    * see `string/Schema.ts`'s `admits` for the full contract.
    */
-  admits: (admitted: InputAdmits) => Schema<$Definition, $Adaptations>;
+  admits: (admitted: InputAdmits) => ArraySchema<$Definition, $Adaptations>;
 
   /**
    * Check that this schema's fabricated value type is assignable to `$Target`.
@@ -44,7 +44,7 @@ export interface Schema<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Fabricated<$Definition>, $Target>,
-  ): Schema<$Definition, $Adaptations>;
+  ): ArraySchema<$Definition, $Adaptations>;
 
   /**
    * Override what this schema maps to in one or more external schema libraries
@@ -56,18 +56,30 @@ export interface Schema<
   >(
     adapter: $Adapter,
     produce: (
-      adapting: Adapting<Schema<$Definition, $Adaptations>>,
+      adapting: Adapting<ArraySchema<$Definition, $Adaptations>>,
     ) => $Returnable,
-  ) => Schema<
+  ) => ArraySchema<
     $Definition,
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
 
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for a `array` schema. Every type position outside this alias names it rather
+ * than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type ArraySchema<
+  $Definition extends Definition = Definition,
+  $Adaptations extends Adaptations = {},
+> = Schema<$Definition, $Adaptations>;
+
 export function Schema<
   $Definition extends Definition,
   $Adaptations extends Adaptations = {},
->(schema: Core<$Definition, $Adaptations>): Schema<$Definition, $Adaptations> {
+>(
+  schema: Core<$Definition, $Adaptations>,
+): ArraySchema<$Definition, $Adaptations> {
   return {
     ...schema,
     [Kind]: "array",

@@ -28,7 +28,7 @@ export interface Schema<$Adaptations extends Adaptations = {}> extends Core<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Fabricated, $Target>,
-  ): Schema<$Adaptations>;
+  ): NullSchema<$Adaptations>;
 
   /**
    * Override what this schema maps to in one or more external schema libraries
@@ -39,15 +39,23 @@ export interface Schema<$Adaptations extends Adaptations = {}> extends Core<
     $Returnable extends ReturnType<$Adapter["convert"]>,
   >(
     adapter: $Adapter,
-    produce: (adapting: Adapting<Schema<$Adaptations>>) => $Returnable,
-  ) => Schema<
+    produce: (adapting: Adapting<NullSchema<$Adaptations>>) => $Returnable,
+  ) => NullSchema<
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
 
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for a `null` schema. Every type position outside this alias names it rather
+ * than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type NullSchema<$Adaptations extends Adaptations = {}> =
+  Schema<$Adaptations>;
+
 export function Schema<$Adaptations extends Adaptations = {}>(
   schema: Core<ThisMeta, $Adaptations>,
-): Schema<$Adaptations> {
+): NullSchema<$Adaptations> {
   return {
     ...schema,
     [Kind]: "null",

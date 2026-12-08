@@ -9,15 +9,17 @@ import type { Trace } from "../../Random/Types.ts";
 import { toValueKind, violatesKind } from "../../Schema/Core.ts";
 import { Children, Kind, Meta, type Adaptation } from "../../Types.ts";
 import type { Fabricated as FromValues } from "../tuple/Types.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type DeriveSchema } from "./Schema.ts";
 import type { From, Meta as ThisMeta, Resolved, Source } from "./Types.ts";
 
-export type Fabrication<$Fabricator extends Fabricator> =
-  $Fabricator extends Fabricator<infer $Schema extends { [Meta]: ThisMeta }>
+export type Fabrication<$Fabricator extends DeriveFabricator> =
+  $Fabricator extends DeriveFabricator<
+    infer $Schema extends { [Meta]: ThisMeta }
+  >
     ? Resolved<$Schema[typeof Meta]["to"]>
     : never;
 
-export type Fabricator<
+export type DeriveFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta },
 > = NaiveFabricator<Resolved<$Schema[typeof Meta]["to"]>> & {
   [Kind]: "derive";
@@ -33,7 +35,7 @@ export type Fabricator<
   fabricate: (params?: {
     from: FromValues<$Schema[typeof Meta]["from"]>;
   }) => Resolved<$Schema[typeof Meta]["to"]>;
-  schema: Schema<
+  schema: DeriveSchema<
     $Schema[typeof Meta]["from"],
     $Schema[typeof Meta]["to"],
     AdaptationsOf<$Schema>
@@ -54,9 +56,9 @@ export type Fabricator<
  * and here it is always present.
  */
 export function Fabricator<$From extends From, $To extends Source>(
-  context: FabricatorContext<Schema<$From, $To>>,
+  context: FabricatorContext<DeriveSchema<$From, $To>>,
   from: ReadonlyArray<NaiveFabricator<any>>,
-): Fabricator<Schema<$From, $To>> {
+): DeriveFabricator<DeriveSchema<$From, $To>> {
   const { schema, algorithm, trace } = context;
   const meta = schema[Meta];
   const rehydrated = Schema(schema);

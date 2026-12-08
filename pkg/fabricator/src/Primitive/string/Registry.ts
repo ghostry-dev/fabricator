@@ -2,7 +2,7 @@ import { toLengthRange } from "../../Bound.ts";
 import type { Produce } from "../../Random/Types.ts";
 import { Kind, Meta } from "../../Types.ts";
 import { toRedraws } from "../../Unique/Strategy.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type StringSchema } from "./Schema.ts";
 import type {
   Fabricated,
   InputUniqueWhereby,
@@ -10,13 +10,18 @@ import type {
   Whereby,
 } from "./Types.ts";
 
-export default {
+/**
+ * `T.string`: a builder, not a Schema, since a string has no natural length to
+ * draw. Named so a compute or derive source written as `T.string` prints as
+ * this name — see AGENTS.md's "What an editor prints."
+ */
+type StringRegistry = {
   /**
    * The builder carries the primitive's `[Kind]` so it can be named directly as
    * a `compute` source — which derives its schema by kind — without first
    * satisfying a `whereby`.
    */
-  [Kind]: "string" as const,
+  [Kind]: "string";
 
   /**
    * Derive a custom string type: a `string` Schema whose production is
@@ -25,9 +30,7 @@ export default {
    */
   as: (
     produce: Produce<Fabricated>,
-  ): Schema<{ produce: Produce<Fabricated> }> => {
-    return Schema({ [Kind]: "string", [Meta]: { produce } });
-  },
+  ) => StringSchema<{ produce: Produce<Fabricated> }>;
 
   /**
    * A string of `length` UTF-16 code units. `length` is a bare `N` (exactly N)
@@ -46,7 +49,19 @@ export default {
    * outside the requested `composition`, inserted at a random character
    * boundary.
    */
-  whereby: (whereby: InputWhereby): Schema<{ whereby: Whereby }> => {
+  whereby: (whereby: InputWhereby) => StringSchema<{ whereby: Whereby }>;
+};
+
+const registry: StringRegistry = {
+  [Kind]: "string",
+
+  as: (
+    produce: Produce<Fabricated>,
+  ): StringSchema<{ produce: Produce<Fabricated> }> => {
+    return Schema({ [Kind]: "string", [Meta]: { produce } });
+  },
+
+  whereby: (whereby: InputWhereby): StringSchema<{ whereby: Whereby }> => {
     return Schema({
       [Kind]: "string",
       [Meta]: { whereby: toWhereby("T.string.whereby", whereby) },
@@ -54,14 +69,12 @@ export default {
   },
 };
 
-/**
- * `T.unique.string`, assembled into the namespace by `Primitive/unique`. No
- * `as`: a producer replaces the draw, so it would discard the one thing this
- * builder adds.
- */
-export const unique = {
-  /** See the default export's `[Kind]`. */
-  [Kind]: "string" as const,
+export default registry;
+
+/** `T.unique.string`, named for the reason {@link StringRegistry} is. */
+type UniqueStringRegistry = {
+  /** See {@link StringRegistry}'s `[Kind]`. */
+  [Kind]: "string";
 
   /**
    * A string the built Fabricator never repeats, drawn like `T.string.whereby`.
@@ -74,7 +87,20 @@ export const unique = {
    */
   whereby: (
     whereby: InputUniqueWhereby,
-  ): Schema<{ whereby: Whereby; unique: true }> => {
+  ) => StringSchema<{ whereby: Whereby; unique: true }>;
+};
+
+/**
+ * `T.unique.string`, assembled into the namespace by `Primitive/unique`. No
+ * `as`: a producer replaces the draw, so it would discard the one thing this
+ * builder adds.
+ */
+export const unique: UniqueStringRegistry = {
+  [Kind]: "string",
+
+  whereby: (
+    whereby: InputUniqueWhereby,
+  ): StringSchema<{ whereby: Whereby; unique: true }> => {
     const label = "T.unique.string.whereby";
     const converted = toWhereby(label, whereby);
     const redraws = toRedraws(label, whereby.redraws);

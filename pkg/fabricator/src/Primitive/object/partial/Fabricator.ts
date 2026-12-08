@@ -14,15 +14,15 @@ import {
   type Adaptation,
 } from "../../../Types.ts";
 import type { Outcome } from "../omittable/Outcomes.ts";
-import type { Schema } from "./Schema.ts";
+import type { PartialSchema } from "./Schema.ts";
 import type { Definition, Fabricated, Meta as ThisMeta } from "./Types.ts";
 
-export type Fabrication<$Fabricator extends Fabricator<any>> =
-  $Fabricator extends Fabricator<infer $Schema>
+export type Fabrication<$Fabricator extends PartialFabricator<any>> =
+  $Fabricator extends PartialFabricator<infer $Schema>
     ? Fabricated<$Schema[typeof Meta]["definition"]> | typeof Omitted
     : never;
 
-export type Fabricator<
+export type PartialFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta },
 > = {
   [Kind]: "object.partial";
@@ -87,7 +87,7 @@ function toRollSuffix(meta: ThisMeta): ReadonlyArray<string> {
 
 export function isObjectPartialFabricator(
   candidate: BaseFabricator<unknown>,
-): candidate is Fabricator {
+): candidate is PartialFabricator {
   return candidate[Kind] === "object.partial";
 }
 
@@ -99,9 +99,9 @@ export function isObjectPartialFabricator(
  * repeating an `object.omittable` version's roll there.
  */
 export function Fabricator<$Definition extends Definition>(
-  context: FabricatorContext<Schema<$Definition>>,
+  context: FabricatorContext<PartialSchema<$Definition>>,
   source: BaseFabricator<any>,
-): Fabricator<Schema<$Definition>> {
+): PartialFabricator<PartialSchema<$Definition>> {
   const { schema, algorithm, trace } = context;
 
   const pick = weighted<Outcome>(

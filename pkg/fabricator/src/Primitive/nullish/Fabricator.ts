@@ -8,7 +8,7 @@ import type { Trace } from "../../Random/Types.ts";
 import { toStreamFromTrace } from "../../Random/index.ts";
 import { Children, Kind, Meta, type Adaptation } from "../../Types.ts";
 import { never } from "../../Utility/Core.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type NullishSchema } from "./Schema.ts";
 import type {
   Definition,
   Fabricated,
@@ -16,12 +16,12 @@ import type {
   Meta as ThisMeta,
 } from "./Types.ts";
 
-export type Fabrication<$Fabricator extends Fabricator> =
-  $Fabricator extends Fabricator<infer $Schema>
+export type Fabrication<$Fabricator extends NullishFabricator> =
+  $Fabricator extends NullishFabricator<infer $Schema>
     ? Fabricated<$Schema[typeof Meta]["definition"]>
     : never;
 
-export type Fabricator<
+export type NullishFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta },
 > = {
   [Kind]: "nullish";
@@ -29,7 +29,10 @@ export type Fabricator<
   readonly trace: Trace;
   [Children]: BaseFabricator<any>;
   readonly [Adaptation]?: AdaptationsOf<$Schema>;
-  schema: Schema<$Schema[typeof Meta]["definition"], AdaptationsOf<$Schema>>;
+  schema: NullishSchema<
+    $Schema[typeof Meta]["definition"],
+    AdaptationsOf<$Schema>
+  >;
   fabricate: () => Fabricated<$Schema[typeof Meta]["definition"]>;
 };
 
@@ -48,9 +51,9 @@ export type Fabricator<
  * "Randomness").
  */
 export function Fabricator<$Definition extends Definition>(
-  context: FabricatorContext<Schema<$Definition>>,
+  context: FabricatorContext<NullishSchema<$Definition>>,
   source: BaseFabricator<any>,
-): Fabricator<Schema<$Definition>> {
+): NullishFabricator<NullishSchema<$Definition>> {
   const { schema, algorithm, trace } = context;
   const meta = schema[Meta];
   const rehydrated = Schema(schema);

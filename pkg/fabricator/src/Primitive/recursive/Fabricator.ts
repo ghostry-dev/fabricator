@@ -7,22 +7,24 @@ import type {
 import { toStreamFromTrace } from "../../Random/index.ts";
 import type { RandomSource, Trace } from "../../Random/Types.ts";
 import { Kind, Meta, type Adaptation } from "../../Types.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type RecursiveSchema } from "./Schema.ts";
 import type { Fabricated, Meta as ThisMeta } from "./Types.ts";
 
-export type Fabrication<$Fabricator extends Fabricator> =
-  $Fabricator extends Fabricator<infer $Schema extends { [Meta]: ThisMeta }>
+export type Fabrication<$Fabricator extends RecursiveFabricator> =
+  $Fabricator extends RecursiveFabricator<
+    infer $Schema extends { [Meta]: ThisMeta }
+  >
     ? Fabricated<$Schema[typeof Meta]["body"]>
     : never;
 
-export type Fabricator<
+export type RecursiveFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta },
 > = NaiveFabricator<Fabricated<$Schema[typeof Meta]["body"]>> & {
   [Kind]: "recursive";
   [Meta]: $Schema[typeof Meta];
   readonly trace: Trace;
   readonly [Adaptation]?: AdaptationsOf<$Schema>;
-  schema: Schema<$Schema[typeof Meta]["body"], AdaptationsOf<$Schema>>;
+  schema: RecursiveSchema<$Schema[typeof Meta]["body"], AdaptationsOf<$Schema>>;
 };
 
 /**
@@ -52,14 +54,14 @@ export type Fabricator<
  * correlated shared sequence.
  */
 export function Fabricator<$Body>(
-  context: FabricatorContext<Schema<$Body>>,
+  context: FabricatorContext<RecursiveSchema<$Body>>,
   forkSource: (salt: string) => RandomSource,
   make: (
     schema: unknown,
     path: ReadonlyArray<string>,
     context: ConstructionContext,
   ) => NaiveFabricator<unknown>,
-): Fabricator<Schema<$Body>> {
+): RecursiveFabricator<RecursiveSchema<$Body>> {
   const { schema, algorithm, trace, exhaustion } = context;
   const meta = schema[Meta];
   const rehydrated = Schema(schema);

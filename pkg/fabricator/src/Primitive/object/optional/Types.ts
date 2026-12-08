@@ -95,8 +95,12 @@ export interface Core<
   [Kind]: "object.optional";
   [Meta]: Meta<$Definition>;
   bindings?: unknown[];
+  /**
+   * {@link Fabricated}, written out so an editor prints `string | undefined`
+   * rather than this kind's alias — see AGENTS.md's "What an editor prints."
+   */
   readonly [Produces]?: Produced<
-    Fabricated<$Definition, NonNullable<this["bindings"]>>
+    FabricatedBy<$Definition, NonNullable<this["bindings"]>> | undefined
   >;
   readonly [Adaptation]?: $Adaptations;
 }

@@ -6,15 +6,17 @@ import type {
 import type { Trace } from "../../Random/Types.ts";
 import { toStreamFromTrace } from "../../Random/index.ts";
 import { Children, Kind, Meta, type Adaptation } from "../../Types.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type TupleSchema } from "./Schema.ts";
 import type { Fabricated, Items, Meta as ThisMeta } from "./Types.ts";
 
-export type Fabrication<$Fabricator extends Fabricator> =
-  $Fabricator extends Fabricator<infer $Schema extends { [Meta]: ThisMeta }>
+export type Fabrication<$Fabricator extends TupleFabricator> =
+  $Fabricator extends TupleFabricator<
+    infer $Schema extends { [Meta]: ThisMeta }
+  >
     ? Fabricated<$Schema[typeof Meta]["items"]>
     : never;
 
-export type Fabricator<
+export type TupleFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta },
 > = NaiveFabricator<Fabricated<$Schema[typeof Meta]["items"]>> & {
   [Kind]: "tuple";
@@ -22,7 +24,7 @@ export type Fabricator<
   readonly trace: Trace;
   [Children]: ReadonlyArray<NaiveFabricator<any>>;
   readonly [Adaptation]?: AdaptationsOf<$Schema>;
-  schema: Schema<$Schema[typeof Meta]["items"], AdaptationsOf<$Schema>>;
+  schema: TupleSchema<$Schema[typeof Meta]["items"], AdaptationsOf<$Schema>>;
 };
 
 /**
@@ -40,9 +42,9 @@ export type Fabricator<
  * replayed from its own schema.
  */
 export function Fabricator<$Items extends Items>(
-  context: FabricatorContext<Schema<$Items>>,
+  context: FabricatorContext<TupleSchema<$Items>>,
   elements: ReadonlyArray<NaiveFabricator<any>>,
-): Fabricator<Schema<$Items>> {
+): TupleFabricator<TupleSchema<$Items>> {
   const { schema, algorithm, trace } = context;
   const meta = schema[Meta];
   const rehydrated = Schema(schema);

@@ -33,7 +33,7 @@ export interface Schema<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Fabricated<$Definition>, $Target>,
-  ): Schema<$Definition, $Adaptations>;
+  ): PartialSchema<$Definition, $Adaptations>;
 
   /**
    * Override what this schema maps to in one or more external schema libraries
@@ -45,13 +45,23 @@ export interface Schema<
   >(
     adapter: $Adapter,
     produce: (
-      adapting: Adapting<Schema<$Definition, $Adaptations>>,
+      adapting: Adapting<PartialSchema<$Definition, $Adaptations>>,
     ) => $Returnable,
-  ) => Schema<
+  ) => PartialSchema<
     $Definition,
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
+
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for a `object.partial` schema. Every type position outside this alias names
+ * it rather than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type PartialSchema<
+  $Definition extends Definition = Definition,
+  $Adaptations extends Adaptations = {},
+> = Schema<$Definition, $Adaptations>;
 
 /**
  * Takes `[Meta].definition` verbatim — never through `toSchema`, as
@@ -62,7 +72,9 @@ export interface Schema<
 export function Schema<
   $Definition extends Definition,
   $Adaptations extends Adaptations = {},
->(schema: Core<$Definition, $Adaptations>): Schema<$Definition, $Adaptations> {
+>(
+  schema: Core<$Definition, $Adaptations>,
+): PartialSchema<$Definition, $Adaptations> {
   return {
     ...schema,
     [Kind]: "object.partial",
@@ -74,7 +86,7 @@ export function Schema<
 
 export function isObjectPartialSchema(
   candidate: AnySchema,
-): candidate is Schema {
+): candidate is PartialSchema {
   return candidate[Kind] === "object.partial";
 }
 

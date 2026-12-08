@@ -22,7 +22,7 @@ import { unique as string } from "../string/Registry.ts";
  * the kind-specific checks and labels stay with the kind; this module only
  * assembles them. See AGENTS.md's "Uniqueness".
  */
-type ThisRegistry = {
+type UniqueRegistry = {
   readonly enum: typeof enumeration;
 
   /**
@@ -41,7 +41,7 @@ type ThisRegistry = {
   readonly record: typeof record;
 };
 
-const registry: ThisRegistry = {
+const registry: UniqueRegistry = {
   enum: enumeration,
   get number() {
     return number();

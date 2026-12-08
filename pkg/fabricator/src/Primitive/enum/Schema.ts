@@ -27,7 +27,9 @@ export interface Schema<
    * `items` forward, not discarding it, so a later `.as(...)` (or future
    * validation of `produce`) still has it to check against.
    */
-  as: (produce: Produce<Fabricated<$Items>>) => Schema<$Items, $Adaptations>;
+  as: (
+    produce: Produce<Fabricated<$Items>>,
+  ) => EnumSchema<$Items, $Adaptations>;
 
   /**
    * Check that this schema's fabricated value type is assignable to `$Target`.
@@ -36,7 +38,7 @@ export interface Schema<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Fabricated<$Items>, $Target>,
-  ): Schema<$Items, $Adaptations>;
+  ): EnumSchema<$Items, $Adaptations>;
 
   /**
    * Override what this schema maps to in one or more external schema libraries
@@ -47,17 +49,29 @@ export interface Schema<
     $Returnable extends ReturnType<$Adapter["convert"]>,
   >(
     adapter: $Adapter,
-    produce: (adapting: Adapting<Schema<$Items, $Adaptations>>) => $Returnable,
-  ) => Schema<
+    produce: (
+      adapting: Adapting<EnumSchema<$Items, $Adaptations>>,
+    ) => $Returnable,
+  ) => EnumSchema<
     $Items,
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
 
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for a `enum` schema. Every type position outside this alias names it rather
+ * than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type EnumSchema<
+  $Items extends Items = Items,
+  $Adaptations extends Adaptations = {},
+> = Schema<$Items, $Adaptations>;
+
 export function Schema<
   $Items extends Items,
   $Adaptations extends Adaptations = {},
->(schema: Core<$Items, $Adaptations>): Schema<$Items, $Adaptations> {
+>(schema: Core<$Items, $Adaptations>): EnumSchema<$Items, $Adaptations> {
   return {
     ...schema,
     [Kind]: "enum",

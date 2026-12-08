@@ -459,7 +459,7 @@ export function Constructor(
 
       const value = fieldSchema[Fixed];
       if (value === Omitted) {
-        const omitted: Primitive.object.partial.Fabricator = {
+        const omitted: Primitive.object.partial.PartialFabricator = {
           ...built,
           present: () => false,
           fabricate: () => Omitted,
@@ -468,7 +468,7 @@ export function Constructor(
       }
 
       const definition = fieldSchema[Meta].definition;
-      const fixed: Primitive.object.partial.Fabricator = {
+      const fixed: Primitive.object.partial.PartialFabricator = {
         ...built,
         present: () => true,
         fabricate: () => value,

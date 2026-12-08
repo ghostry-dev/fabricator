@@ -15,12 +15,12 @@ import { Claim, Kind, Meta, type Adaptation } from "../../Types.ts";
 import { toNumberStrategy } from "../../Unique/Distinct.ts";
 import { toLifetimeScope } from "../../Unique/Strategy.ts";
 import { unboundedContinuous, unboundedDiscrete } from "./Defaults.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type NumberSchema } from "./Schema.ts";
 import type { Fabricated, Meta as ThisMeta } from "./Types.ts";
 
-export type Fabrication<_ extends Fabricator> = Fabricated;
+export type Fabrication<_ extends NumberFabricator> = Fabricated;
 
-export type Fabricator<
+export type NumberFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta },
 > = NaiveFabricator<Fabricated> & {
   [Kind]: "number";
@@ -29,10 +29,12 @@ export type Fabricator<
   readonly [Adaptation]?: AdaptationsOf<$Schema>;
   /** Present on a `T.unique.number` only — see `Types.ts`'s `Claim`. */
   readonly [Claim]?: (value: unknown) => void;
-  schema: Schema<$Schema[typeof Meta], AdaptationsOf<$Schema>>;
+  schema: NumberSchema<$Schema[typeof Meta], AdaptationsOf<$Schema>>;
 };
 
-export function Fabricator(context: FabricatorContext<Schema>): Fabricator {
+export function Fabricator(
+  context: FabricatorContext<NumberSchema>,
+): NumberFabricator {
   const { schema, algorithm, trace, exhaustion } = context;
   const meta = schema[Meta];
   const rehydrated = Schema({ ...schema, [Meta]: meta });

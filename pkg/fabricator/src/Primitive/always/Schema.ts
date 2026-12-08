@@ -31,7 +31,7 @@ export interface Schema<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Fabricated<$Value>, $Target>,
-  ): Schema<$Value, $Adaptations>;
+  ): AlwaysSchema<$Value, $Adaptations>;
 
   /**
    * Override what this schema maps to in one or more external schema libraries
@@ -42,17 +42,29 @@ export interface Schema<
     $Returnable extends ReturnType<$Adapter["convert"]>,
   >(
     adapter: $Adapter,
-    produce: (adapting: Adapting<Schema<$Value, $Adaptations>>) => $Returnable,
-  ) => Schema<
+    produce: (
+      adapting: Adapting<AlwaysSchema<$Value, $Adaptations>>,
+    ) => $Returnable,
+  ) => AlwaysSchema<
     $Value,
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
 
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for an `always` schema. Every type position outside this alias names it
+ * rather than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type AlwaysSchema<
+  $Value extends Value = Value,
+  $Adaptations extends Adaptations = {},
+> = Schema<$Value, $Adaptations>;
+
 export function Schema<
   $Value extends Value,
   $Adaptations extends Adaptations = {},
->(schema: Core<$Value, $Adaptations>): Schema<$Value, $Adaptations> {
+>(schema: Core<$Value, $Adaptations>): AlwaysSchema<$Value, $Adaptations> {
   return {
     ...schema,
     [Kind]: "always",

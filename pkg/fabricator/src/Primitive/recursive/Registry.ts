@@ -1,8 +1,8 @@
 import type { AnySchema } from "../../Schema/Types.ts";
 import { toSchema } from "../../Schema/Core.ts";
 import { Kind, Meta } from "../../Types.ts";
-import { default as self, type Schema as SelfSchema } from "./self/index.ts";
-import { Schema } from "./Schema.ts";
+import { default as self, type SelfSchema } from "./self/index.ts";
+import { Schema, type RecursiveSchema } from "./Schema.ts";
 import { terminate } from "./Terminate.ts";
 import type { Whereby } from "./Types.ts";
 
@@ -22,12 +22,12 @@ import type { Whereby } from "./Types.ts";
  */
 export default function <const $Body extends AnySchema>(
   body: (self: SelfSchema) => $Body,
-): { whereby(config: Whereby<$Body>): Schema<$Body> } {
+): { whereby(config: Whereby<$Body>): RecursiveSchema<$Body> } {
   const placeholder = self();
   const resolvedBody = toSchema(body(placeholder)) as $Body;
 
   return {
-    whereby: (config: Whereby<$Body>): Schema<$Body> =>
+    whereby: (config: Whereby<$Body>): RecursiveSchema<$Body> =>
       Schema({
         [Kind]: "recursive",
         [Meta]: {

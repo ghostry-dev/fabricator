@@ -8,15 +8,15 @@ import type { Trace } from "../../Random/Types.ts";
 import { toStreamFromTrace } from "../../Random/index.ts";
 import { Claim, Kind, Meta, type Adaptation } from "../../Types.ts";
 import { exactValues, toLifetimeScope } from "../../Unique/Strategy.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type EnumSchema } from "./Schema.ts";
 import type { Fabricated, Items, Meta as ThisMeta } from "./Types.ts";
 
-export type Fabrication<$Fabricator extends Fabricator> =
-  $Fabricator extends Fabricator<infer $Schema>
+export type Fabrication<$Fabricator extends EnumFabricator> =
+  $Fabricator extends EnumFabricator<infer $Schema>
     ? Fabricated<$Schema[typeof Meta]["items"]>
     : never;
 
-export type Fabricator<
+export type EnumFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta },
 > = NaiveFabricator<Fabricated<$Schema[typeof Meta]["items"]>> & {
   [Kind]: "enum";
@@ -25,12 +25,12 @@ export type Fabricator<
   readonly [Adaptation]?: AdaptationsOf<$Schema>;
   /** Present on a `T.unique.enum` only — see `Types.ts`'s `Claim`. */
   readonly [Claim]?: (value: unknown) => void;
-  schema: Schema<$Schema[typeof Meta]["items"], AdaptationsOf<$Schema>>;
+  schema: EnumSchema<$Schema[typeof Meta]["items"], AdaptationsOf<$Schema>>;
 };
 
 export function Fabricator<$Items extends Items>(
-  context: FabricatorContext<Schema<$Items>>,
-): Fabricator<Schema<$Items>> {
+  context: FabricatorContext<EnumSchema<$Items>>,
+): EnumFabricator<EnumSchema<$Items>> {
   const { schema, algorithm, trace, exhaustion } = context;
   const meta = schema[Meta];
   const rehydrated = Schema(schema);

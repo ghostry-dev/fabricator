@@ -13,7 +13,7 @@ import {
   Omitted,
   type Adaptation,
 } from "../../../Types.ts";
-import type { Schema } from "./Schema.ts";
+import type { OptionalSchema } from "./Schema.ts";
 import type {
   Definition,
   Outcome,
@@ -21,12 +21,12 @@ import type {
   Meta as ThisMeta,
 } from "./Types.ts";
 
-export type Fabrication<$Fabricator extends Fabricator<any>> =
-  $Fabricator extends Fabricator<infer $Schema>
+export type Fabrication<$Fabricator extends OptionalFabricator<any>> =
+  $Fabricator extends OptionalFabricator<infer $Schema>
     ? Resolved<$Schema[typeof Meta]["definition"]>
     : never;
 
-export type Fabricator<
+export type OptionalFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta },
 > = {
   [Kind]: "object.optional";
@@ -47,7 +47,7 @@ export type Fabricator<
 
 export function isObjectOptionalFabricator(
   candidate: BaseFabricator<unknown>,
-): candidate is Fabricator {
+): candidate is OptionalFabricator {
   return candidate[Kind] === "object.optional";
 }
 
@@ -66,9 +66,9 @@ export function isObjectOptionalFabricator(
  * this roll (see AGENTS.md's "Randomness").
  */
 export function Fabricator<$Definition extends Definition>(
-  context: FabricatorContext<Schema<$Definition>>,
+  context: FabricatorContext<OptionalSchema<$Definition>>,
   source: BaseFabricator<any>,
-): Fabricator<Schema<$Definition>> {
+): OptionalFabricator<OptionalSchema<$Definition>> {
   const { schema, algorithm, trace } = context;
   const meta = schema[Meta];
 

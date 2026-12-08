@@ -33,7 +33,7 @@ export interface Schema<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Fabricated<$T>, $Target>,
-  ): Schema<$T, $Adaptations>;
+  ): OpaqueSchema<$T, $Adaptations>;
 
   /**
    * Override what this schema maps to in one or more external schema libraries
@@ -44,16 +44,28 @@ export interface Schema<
     $Returnable extends ReturnType<$Adapter["convert"]>,
   >(
     adapter: $Adapter,
-    produce: (adapting: Adapting<Schema<$T, $Adaptations>>) => $Returnable,
-  ) => Schema<
+    produce: (
+      adapting: Adapting<OpaqueSchema<$T, $Adaptations>>,
+    ) => $Returnable,
+  ) => OpaqueSchema<
     $T,
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
 
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for a `opaque` schema. Every type position outside this alias names it rather
+ * than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type OpaqueSchema<
+  $T = unknown,
+  $Adaptations extends Adaptations = {},
+> = Schema<$T, $Adaptations>;
+
 export function Schema<$T, $Adaptations extends Adaptations = {}>(
   schema: Core<$T, $Adaptations>,
-): Schema<$T, $Adaptations> {
+): OpaqueSchema<$T, $Adaptations> {
   return {
     ...schema,
     [Kind]: "opaque",

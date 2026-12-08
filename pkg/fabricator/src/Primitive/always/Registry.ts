@@ -1,9 +1,9 @@
 import { Kind, Meta } from "../../Types.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type AlwaysSchema } from "./Schema.ts";
 import type { Value } from "./Types.ts";
 
 export default function <const $Value extends Value>(
   value: $Value,
-): Schema<$Value> {
+): AlwaysSchema<$Value> {
   return Schema({ [Kind]: "always", [Meta]: { value } });
 }

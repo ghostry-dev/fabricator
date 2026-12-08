@@ -11,7 +11,7 @@ import { Claim, Kind, Meta, type Adaptation } from "../../Types.ts";
 import { toLifetimeScope, trackedByKey } from "../../Unique/Strategy.ts";
 import { toStringDomain } from "./Capacity.ts";
 import { bmpScalars, toRanges, toSources } from "./Sources.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type StringSchema } from "./Schema.ts";
 import type {
   CharacterSource,
   CodepointRange,
@@ -19,9 +19,9 @@ import type {
   Meta as ThisMeta,
 } from "./Types.ts";
 
-export type Fabrication<_ extends Fabricator> = Fabricated;
+export type Fabrication<_ extends StringFabricator> = Fabricated;
 
-export type Fabricator<
+export type StringFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta },
 > = NaiveFabricator<Fabricated> & {
   [Kind]: "string";
@@ -30,7 +30,7 @@ export type Fabricator<
   readonly [Adaptation]?: AdaptationsOf<$Schema>;
   /** Present on a `T.unique.string` only — see `Types.ts`'s `Claim`. */
   readonly [Claim]?: (value: unknown) => void;
-  schema: Schema<$Schema[typeof Meta], AdaptationsOf<$Schema>>;
+  schema: StringSchema<$Schema[typeof Meta], AdaptationsOf<$Schema>>;
 };
 
 /**
@@ -38,7 +38,9 @@ export type Fabricator<
  * character-generation logic actually runs. `Constructor.ts` calls this once
  * per `construct()`, never from inside the returned `fabricate`.
  */
-export function Fabricator(context: FabricatorContext<Schema>): Fabricator {
+export function Fabricator(
+  context: FabricatorContext<StringSchema>,
+): StringFabricator {
   const { schema, algorithm, trace, exhaustion } = context;
   const meta = schema[Meta];
   const rehydrated = Schema(schema);

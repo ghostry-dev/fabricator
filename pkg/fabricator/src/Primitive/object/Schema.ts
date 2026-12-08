@@ -13,7 +13,7 @@ import {
 import type { AnySchema } from "../../Schema/Types.ts";
 import { Kind, Meta } from "../../Types.ts";
 import type { ShallowMerge } from "../../Utility/ShallowMerge.ts";
-import type { Computer } from "./compute/Schema.ts";
+import type { Computer } from "./compute/Registry.ts";
 import type {
   Core,
   Definition,
@@ -30,7 +30,7 @@ export type Refiner<
   $Definition extends Definition,
   $Refinement extends Refinement<$Definition>,
 > = (params: {
-  base: Schema<$Definition>;
+  base: ObjectSchema<$Definition>;
   compute: Computer<$Definition>;
 }) => $Refinement;
 
@@ -42,13 +42,13 @@ export interface Schema<
     const $Extension extends Definition & Extension<$Definition, $Extension>,
   >(
     extender: Extender<$Definition, $Extension>,
-  ) => Schema<ShallowMerge<$Definition, $Extension>, $Adaptations>;
+  ) => ObjectSchema<ShallowMerge<$Definition, $Extension>, $Adaptations>;
   refine: <const $Refinement extends Refinement<$Definition>>(
     refiner: Refiner<$Definition, $Refinement>,
-  ) => Schema<ShallowMerge<$Definition, $Refinement>, $Adaptations>;
+  ) => ObjectSchema<ShallowMerge<$Definition, $Refinement>, $Adaptations>;
   override: (
     override: Override<$Definition>,
-  ) => Schema<$Definition, $Adaptations>;
+  ) => ObjectSchema<$Definition, $Adaptations>;
 
   /**
    * Replace each named field's original version — the one every `.refine()`
@@ -59,7 +59,7 @@ export interface Schema<
    */
   rebase: <const $Rebase extends Definition & Rebase<$Definition, $Rebase>>(
     fields: $Rebase,
-  ) => Schema<Rebased<$Definition, $Rebase>, $Adaptations>;
+  ) => ObjectSchema<Rebased<$Definition, $Rebase>, $Adaptations>;
 
   /**
    * Layer an opaque production on this schema's existing `[Meta]` — carrying
@@ -71,7 +71,7 @@ export interface Schema<
    */
   as: (
     produce: Produce<Fabricated<$Definition>>,
-  ) => Schema<$Definition, $Adaptations>;
+  ) => ObjectSchema<$Definition, $Adaptations>;
 
   /**
    * Check that this schema's fabricated value type is assignable to `$Target`.
@@ -82,7 +82,7 @@ export interface Schema<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Fabricated<$Definition>, $Target>,
-  ): Schema<$Definition, $Adaptations>;
+  ): ObjectSchema<$Definition, $Adaptations>;
 
   /**
    * Override what this schema maps to in one or more external schema libraries
@@ -96,13 +96,23 @@ export interface Schema<
   >(
     adapter: $Adapter,
     produce: (
-      adapting: Adapting<Schema<$Definition, $Adaptations>>,
+      adapting: Adapting<ObjectSchema<$Definition, $Adaptations>>,
     ) => $Returnable,
-  ) => Schema<
+  ) => ObjectSchema<
     $Definition,
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
+
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for a `object` schema. Every type position outside this alias names it rather
+ * than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type ObjectSchema<
+  $Definition extends Definition = Definition,
+  $Adaptations extends Adaptations = {},
+> = Schema<$Definition, $Adaptations>;
 
 /**
  * Unlike every other kind, `adapt` is _not_ added here but by `Registry.ts`'s
@@ -116,8 +126,8 @@ export function Schema<
   $Definition extends Definition,
   $Adaptations extends Adaptations = {},
 >(
-  schema: Omit<Schema<$Definition, $Adaptations>, "as" | "satisfies">,
-): Schema<$Definition, $Adaptations> {
+  schema: Omit<ObjectSchema<$Definition, $Adaptations>, "as" | "satisfies">,
+): ObjectSchema<$Definition, $Adaptations> {
   return {
     ...schema,
     [Kind]: "object",
@@ -127,6 +137,8 @@ export function Schema<
   };
 }
 
-export function isObjectSchema(candidate: AnySchema): candidate is Schema {
+export function isObjectSchema(
+  candidate: AnySchema,
+): candidate is ObjectSchema {
   return candidate[Kind] === "object";
 }

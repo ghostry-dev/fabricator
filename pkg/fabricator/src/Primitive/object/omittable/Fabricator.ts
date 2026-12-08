@@ -14,7 +14,7 @@ import {
   type Adaptation,
 } from "../../../Types.ts";
 import { never } from "../../../Utility/Core.ts";
-import type { Schema } from "./Schema.ts";
+import type { OmittableSchema } from "./Schema.ts";
 import type {
   Definition,
   Outcome,
@@ -22,12 +22,12 @@ import type {
   Meta as ThisMeta,
 } from "./Types.ts";
 
-export type Fabrication<$Fabricator extends Fabricator<any>> =
-  $Fabricator extends Fabricator<infer $Schema>
+export type Fabrication<$Fabricator extends OmittableFabricator<any>> =
+  $Fabricator extends OmittableFabricator<infer $Schema>
     ? Resolved<$Schema[typeof Meta]["definition"]>
     : never;
 
-export type Fabricator<
+export type OmittableFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta },
 > = {
   [Kind]: "object.omittable";
@@ -46,7 +46,7 @@ export type Fabricator<
 
 export function isObjectOmittableFabricator(
   candidate: BaseFabricator<unknown>,
-): candidate is Fabricator {
+): candidate is OmittableFabricator {
   return candidate[Kind] === "object.omittable";
 }
 
@@ -61,9 +61,9 @@ export function isObjectOmittableFabricator(
  * outcome relative to that same default of `1`.
  */
 export function Fabricator<$Definition extends Definition>(
-  context: FabricatorContext<Schema<$Definition>>,
+  context: FabricatorContext<OmittableSchema<$Definition>>,
   source: BaseFabricator<any>,
-): Fabricator<Schema<$Definition>> {
+): OmittableFabricator<OmittableSchema<$Definition>> {
   const { schema, algorithm, trace } = context;
   const meta = schema[Meta];
 

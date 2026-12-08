@@ -1,5 +1,5 @@
 import { subset } from "../Registry.ts";
-import type { Schema } from "../Schema.ts";
+import type { ObjectSchema } from "../Schema.ts";
 import type { DefinitionOf, Subsettable } from "../Types.ts";
 
 /**
@@ -13,6 +13,10 @@ export default function pick<
 >(
   source: $Source,
   keys: $Keys,
-): Schema<Pick<DefinitionOf<$Source>, $Keys[number]>> {
+): ObjectSchema<{
+  [
+    $K in keyof DefinitionOf<$Source> as $K extends $Keys[number] ? $K : never
+  ]: DefinitionOf<$Source>[$K];
+}> {
   return subset(source, keys, "pick");
 }

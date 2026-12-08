@@ -28,7 +28,9 @@ export interface Schema<
    * `items` forward, not discarding it, so a later `.as(...)` (or future
    * validation of `produce`) still has it to check against.
    */
-  as: (produce: Produce<Fabricated<$Items>>) => Schema<$Items, $Adaptations>;
+  as: (
+    produce: Produce<Fabricated<$Items>>,
+  ) => ChoiceSchema<$Items, $Adaptations>;
 
   /**
    * Check that this schema's fabricated value type is assignable to `$Target`.
@@ -37,7 +39,7 @@ export interface Schema<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Fabricated<$Items>, $Target>,
-  ): Schema<$Items, $Adaptations>;
+  ): ChoiceSchema<$Items, $Adaptations>;
 
   /**
    * Override what this schema maps to in one or more external schema libraries
@@ -48,17 +50,29 @@ export interface Schema<
     $Returnable extends ReturnType<$Adapter["convert"]>,
   >(
     adapter: $Adapter,
-    produce: (adapting: Adapting<Schema<$Items, $Adaptations>>) => $Returnable,
-  ) => Schema<
+    produce: (
+      adapting: Adapting<ChoiceSchema<$Items, $Adaptations>>,
+    ) => $Returnable,
+  ) => ChoiceSchema<
     $Items,
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
 
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for a `choice` schema. Every type position outside this alias names it rather
+ * than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type ChoiceSchema<
+  $Items extends Items = Items,
+  $Adaptations extends Adaptations = {},
+> = Schema<$Items, $Adaptations>;
+
 export function Schema<
   $Items extends Items,
   $Adaptations extends Adaptations = {},
->(schema: Core<$Items, $Adaptations>): Schema<$Items, $Adaptations> {
+>(schema: Core<$Items, $Adaptations>): ChoiceSchema<$Items, $Adaptations> {
   return {
     ...schema,
     [Kind]: "choice",

@@ -8,15 +8,15 @@ import type { Trace } from "../../../Random/Types.ts";
 import { violatesKind } from "../../../Schema/Core.ts";
 import { Kind, Meta, type Adaptation } from "../../../Types.ts";
 import { type PlainObject } from "../../../Utility/Types.ts";
-import type { Schema } from "./Schema.ts";
+import type { ComputeSchema } from "./Schema.ts";
 import type { Resolved, Source, Meta as ThisMeta } from "./Types.ts";
 
-export type Fabrication<$Fabricator extends Fabricator<any, Source>> =
-  $Fabricator extends Fabricator<any, infer $Source>
+export type Fabrication<$Fabricator extends ComputeFabricator<any, Source>> =
+  $Fabricator extends ComputeFabricator<any, infer $Source>
     ? Resolved<$Source>
     : never;
 
-export type Fabricator<
+export type ComputeFabricator<
   $Fabricated,
   $Source extends Source,
   $Adaptations extends Adaptations = {},
@@ -30,7 +30,7 @@ export type Fabricator<
 
 export function isObjectComputeFabricator(
   candidate: BaseFabricator<unknown>,
-): candidate is Fabricator<unknown, Source> {
+): candidate is ComputeFabricator<unknown, Source> {
   return candidate[Kind] === "object.compute";
 }
 
@@ -49,8 +49,8 @@ export function Fabricator<
   $Fabricated extends PlainObject,
   $Source extends Source,
 >(
-  context: FabricatorContext<Schema<$Fabricated, $Source>>,
-): Fabricator<$Fabricated, $Source> {
+  context: FabricatorContext<ComputeSchema<$Fabricated, $Source>>,
+): ComputeFabricator<$Fabricated, $Source> {
   const { schema, trace } = context;
   return {
     [Kind]: "object.compute",

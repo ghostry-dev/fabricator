@@ -1,4 +1,3 @@
-import type { Adaptations } from "../../Adapter/Types.ts";
 import {
   assertNonemptyContinuous,
   assertNonemptyDiscrete,
@@ -15,7 +14,7 @@ import { toRedraws } from "../../Unique/Strategy.ts";
 import { default as bigint } from "../bigint/index.ts";
 import { unique as uniqueBigint } from "../bigint/Registry.ts";
 import { unboundedContinuous, unboundedDiscrete } from "./Defaults.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type NumberSchema } from "./Schema.ts";
 import type {
   Fabricated,
   InputUniqueWhereby,
@@ -23,28 +22,35 @@ import type {
   Whereby,
 } from "./Types.ts";
 
-type ThisRegistry = Schema<{}, Adaptations> & {
+/**
+ * `T.number`: a `number` schema that is still a builder. Named, as each of its
+ * nested registries is, so a field holding one prints as this name rather than
+ * as an expanded intersection — see AGENTS.md's "What an editor prints."
+ */
+type NumberRegistry = NumberSchema<{}> & {
   /**
    * A `number` drawn from `[min, max]`, either end optional. Pass a
    * `distribution` to shape how values cluster within the range; without one,
    * every value is equally likely.
    */
-  whereby: (whereby: InputWhereby) => Schema<{ whereby: Whereby }>;
+  whereby: (whereby: InputWhereby) => NumberSchema<{ whereby: Whereby }>;
 
   /** The same surface, restricted to integers. */
-  integer: Schema<{ integer: true }> & {
-    whereby: (
-      whereby: InputWhereby,
-    ) => Schema<{ integer: true; whereby: Whereby }>;
+  integer: IntegerRegistry;
+};
 
-    /**
-     * A monotonically increasing counter starting at 1, fresh per
-     * `construct()`.
-     */
-    sequence: Schema<{ sequence: true; integer: true }>;
+/** `T.number.integer`. */
+type IntegerRegistry = NumberSchema<{ integer: true }> & {
+  whereby: (
+    whereby: InputWhereby,
+  ) => NumberSchema<{ integer: true; whereby: Whereby }>;
 
-    big: typeof bigint;
-  };
+  /**
+   * A monotonically increasing counter starting at 1, fresh per `construct()`.
+   */
+  sequence: NumberSchema<{ sequence: true; integer: true }>;
+
+  big: typeof bigint;
 };
 
 /**
@@ -54,7 +60,7 @@ type ThisRegistry = Schema<{}, Adaptations> & {
  * Schema, so it stays a plain property — see AGENTS.md's "Registry entries are
  * getters."
  */
-function registry(): ThisRegistry {
+function registry(): NumberRegistry {
   return {
     /**
      * Keep `[Produces]` and `[Adaptation]` assigned here — see AGENTS.md's
@@ -66,7 +72,7 @@ function registry(): ThisRegistry {
       [Kind]: "number",
       [Meta]: {},
       [Produces]: undefined as unknown as Produced<Fabricated>,
-      [Adaptation]: undefined as unknown as Adaptations,
+      [Adaptation]: undefined as unknown as {},
     }),
 
     whereby: (whereby: InputWhereby) =>
@@ -103,7 +109,8 @@ function registry(): ThisRegistry {
 
 export default registry;
 
-type UniqueRegistry = Schema<{ unique: true }, Adaptations> & {
+/** `T.unique.number`, named for the reason {@link NumberRegistry} is. */
+type UniqueNumberRegistry = NumberSchema<{ unique: true }> & {
   /**
    * A `number` that the built Fabricator never repeats, drawn from `[min, max]`
    * like `T.number.whereby`. Values are tracked as they are drawn, so memory
@@ -113,7 +120,7 @@ type UniqueRegistry = Schema<{ unique: true }, Adaptations> & {
    */
   whereby: (
     whereby: InputUniqueWhereby,
-  ) => Schema<{ unique: true; whereby: Whereby }>;
+  ) => NumberSchema<{ unique: true; whereby: Whereby }>;
 
   /**
    * Integers the built Fabricator never repeats. A uniform range is drawn as a
@@ -123,13 +130,16 @@ type UniqueRegistry = Schema<{ unique: true }, Adaptations> & {
    * rarest values can take many draws to find; `redraws` raises the cap on
    * consecutive repeats for that.
    */
-  integer: Schema<{ integer: true; unique: true }> & {
-    whereby: (
-      whereby: InputUniqueWhereby,
-    ) => Schema<{ integer: true; unique: true; whereby: Whereby }>;
+  integer: UniqueIntegerRegistry;
+};
 
-    big: typeof uniqueBigint;
-  };
+/** `T.unique.number.integer`. */
+type UniqueIntegerRegistry = NumberSchema<{ integer: true; unique: true }> & {
+  whereby: (
+    whereby: InputUniqueWhereby,
+  ) => NumberSchema<{ integer: true; unique: true; whereby: Whereby }>;
+
+  big: typeof uniqueBigint;
 };
 
 /**
@@ -137,14 +147,14 @@ type UniqueRegistry = Schema<{ unique: true }, Adaptations> & {
  * installs it as a getter for the same reason `T.number` is one. Mirrors
  * {@link registry} without `integer.sequence`, which already never repeats.
  */
-export function unique(): UniqueRegistry {
+export function unique(): UniqueNumberRegistry {
   return {
     /** See {@link registry} on why both are assigned. */
     ...Schema({
       [Kind]: "number",
       [Meta]: { unique: true },
       [Produces]: undefined as unknown as Produced<Fabricated>,
-      [Adaptation]: undefined as unknown as Adaptations,
+      [Adaptation]: undefined as unknown as {},
     }),
 
     whereby: (whereby: InputUniqueWhereby) =>

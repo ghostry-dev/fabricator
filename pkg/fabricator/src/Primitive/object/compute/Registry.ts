@@ -1,8 +1,63 @@
 import { FabricatorError } from "../../../Error/index.ts";
 import { Kind, Meta } from "../../../Types.ts";
 import type { Definition, Fabricated } from "../Types.ts";
-import { Schema, type Computer, type Narrowed } from "./Schema.ts";
+import type { Pretty } from "../../../Utility/Types.ts";
+import type * as object from "../Types.ts";
+import { Schema, type ComputeSchema } from "./Schema.ts";
 import type { Resolved, Source } from "./Types.ts";
+
+/**
+ * The fields a `.from([...])` resolver is handed: only the named ones, each
+ * keeping its own `?:` (an omittable, optional, or `T.partial` dependency may
+ * be absent).
+ */
+export type Narrowed<
+  $Definition extends object.Definition,
+  $Keys extends keyof $Definition,
+> = Pretty<
+  Pick<
+    object.Fabricated<$Definition>,
+    $Keys & keyof object.Fabricated<$Definition>
+  >
+>;
+
+/**
+ * The `compute` a `.refine()` callback receives.
+ *
+ * It lives here rather than in `Schema.ts` because it names the `<Kind>Schema`
+ * alias through an import: an editor then prints only the arguments written
+ * here, not every default — see AGENTS.md's "What an editor prints."
+ */
+export type Computer<$Definition extends object.Definition> = <
+  const $Source extends Source,
+>(
+  source: $Source,
+) => {
+  /**
+   * Resolve against the whole object fabricated so far. The field depends on
+   * every field of this `.refine()` stage's base, so `T.pick`/`T.omit` keep all
+   * of them fabricated when this field is kept.
+   */
+  as: (
+    resolve: (params: {
+      fabricated: object.Fabricated<$Definition>;
+    }) => NoInfer<Resolved<$Source>>,
+  ) => ComputeSchema<object.Fabricated<$Definition>, $Source>;
+
+  /**
+   * Declare the fields this one reads. The resolver is handed only those, and
+   * they are all `T.pick`/`T.omit` keep fabricated when this field is kept.
+   */
+  from: <const $Keys extends ReadonlyArray<keyof $Definition & string>>(
+    keys: $Keys,
+  ) => {
+    as: (
+      resolve: (params: {
+        fabricated: Narrowed<$Definition, $Keys[number]>;
+      }) => NoInfer<Resolved<$Source>>,
+    ) => ComputeSchema<Narrowed<$Definition, $Keys[number]>, $Source>;
+  };
+};
 
 /**
  * `base` is the keys of the `.refine()` stage's base definition — what a plain
@@ -31,7 +86,7 @@ function make<$Definition extends Definition>(
         resolve: (params: {
           fabricated: $Fabricated;
         }) => NoInfer<Resolved<$Source>>,
-      ): Schema<$Fabricated, $Source> =>
+      ): ComputeSchema<$Fabricated, $Source> =>
         Schema({
           [Kind]: "object.compute",
           [Meta]: { source, resolve, ...meta(base) },
@@ -57,7 +112,7 @@ function make<$Definition extends Definition>(
             resolve: (params: {
               fabricated: $Narrowed;
             }) => NoInfer<Resolved<$Source>>,
-          ): Schema<$Narrowed, $Source> =>
+          ): ComputeSchema<$Narrowed, $Source> =>
             Schema({
               [Kind]: "object.compute",
               [Meta]: { source, resolve, ...meta(keys) },

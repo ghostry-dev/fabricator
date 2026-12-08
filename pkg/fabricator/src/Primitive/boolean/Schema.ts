@@ -33,7 +33,7 @@ export interface Schema<
    * `weights` forward, not discarding it, so a later `.as(...)` (or future
    * validation of `produce`) still has it to check against.
    */
-  as: (produce: Produce<Fabricated>) => Schema<$Meta, $Adaptations>;
+  as: (produce: Produce<Fabricated>) => BooleanSchema<$Meta, $Adaptations>;
 
   /**
    * Check that this schema's fabricated value type is assignable to `$Target`.
@@ -42,9 +42,9 @@ export interface Schema<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Fabricated, $Target>,
-  ): Schema<$Meta, $Adaptations>;
+  ): BooleanSchema<$Meta, $Adaptations>;
 
-  weighted: (weights: Weights) => Schema<$Meta, $Adaptations>;
+  weighted: (weights: Weights) => BooleanSchema<$Meta, $Adaptations>;
 
   /**
    * Override what this schema maps to in one or more external schema libraries
@@ -55,17 +55,29 @@ export interface Schema<
     $Returnable extends ReturnType<$Adapter["convert"]>,
   >(
     adapter: $Adapter,
-    produce: (adapting: Adapting<Schema<$Meta, $Adaptations>>) => $Returnable,
-  ) => Schema<
+    produce: (
+      adapting: Adapting<BooleanSchema<$Meta, $Adaptations>>,
+    ) => $Returnable,
+  ) => BooleanSchema<
     $Meta,
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
 
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for a `boolean` schema. Every type position outside this alias names it
+ * rather than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type BooleanSchema<
+  $Meta extends ThisMeta = ThisMeta,
+  $Adaptations extends Adaptations = {},
+> = Schema<$Meta, $Adaptations>;
+
 export function Schema<
   $Meta extends ThisMeta,
   $Adaptations extends Adaptations = {},
->(schema: Core<$Meta, $Adaptations>): Schema<$Meta, $Adaptations> {
+>(schema: Core<$Meta, $Adaptations>): BooleanSchema<$Meta, $Adaptations> {
   return {
     ...schema,
     [Kind]: "boolean",

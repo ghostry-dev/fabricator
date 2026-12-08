@@ -42,7 +42,7 @@ export interface Schema<
    * `.as(...)` (or future validation of `produce`) still has them to check
    * against.
    */
-  as: (produce: Produce<Fabricated>) => Schema<$Meta, $Adaptations>;
+  as: (produce: Produce<Fabricated>) => NumberSchema<$Meta, $Adaptations>;
 
   /**
    * State what adapters admit for this schema, widening what `whereby` draws —
@@ -51,7 +51,7 @@ export interface Schema<
    */
   admits: (
     admitted: InputAdmits,
-  ) => Schema<$Meta & { admits: Admits }, $Adaptations>;
+  ) => NumberSchema<$Meta & { admits: Admits }, $Adaptations>;
 
   /**
    * Check that this schema's fabricated value type is assignable to `$Target`.
@@ -60,7 +60,7 @@ export interface Schema<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Fabricated, $Target>,
-  ): Schema<$Meta, $Adaptations>;
+  ): NumberSchema<$Meta, $Adaptations>;
 
   /**
    * Override what this schema maps to in one or more external schema libraries
@@ -71,17 +71,29 @@ export interface Schema<
     $Returnable extends ReturnType<$Adapter["convert"]>,
   >(
     adapter: $Adapter,
-    produce: (adapting: Adapting<Schema<$Meta, $Adaptations>>) => $Returnable,
-  ) => Schema<
+    produce: (
+      adapting: Adapting<NumberSchema<$Meta, $Adaptations>>,
+    ) => $Returnable,
+  ) => NumberSchema<
     $Meta,
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
 
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for a `number` schema. Every type position outside this alias names it rather
+ * than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type NumberSchema<
+  $Meta extends ThisMeta = ThisMeta,
+  $Adaptations extends Adaptations = {},
+> = Schema<$Meta, $Adaptations>;
+
 export function Schema<
   $Meta extends ThisMeta,
   $Adaptations extends Adaptations = {},
->(schema: Core<$Meta, $Adaptations>): Schema<$Meta, $Adaptations> {
+>(schema: Core<$Meta, $Adaptations>): NumberSchema<$Meta, $Adaptations> {
   return {
     ...schema,
     [Kind]: "number",

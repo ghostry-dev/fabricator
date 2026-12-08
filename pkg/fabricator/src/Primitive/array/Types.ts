@@ -79,6 +79,25 @@ export type Meta<$Definition extends Definition = Definition> =
       produce: Produce<Fabricated<$Definition>>;
     };
 
+/**
+ * {@link Fabricated} for `Core`'s `[Produces]` brand, which is what an editor
+ * prints for a fabricated array. Naming `Fabricated` there would print a field
+ * as `Fabricated<Schema<…>, …>` instead of `string[]`: an editor prints an
+ * alias by name, and a resolved conditional type by its result, so the
+ * always-true condition here is what keeps this name off the value.
+ *
+ * Not written out in `Core` the way the presence wrappers write their unions
+ * (`nullable/Types.ts`'s `Core`): an `Array<…>` resolves its element lazily
+ * only inside a type alias, and `T.array(self)` needs that to close its fixed
+ * point (`recursive/Types.ts`'s `RecursiveValue`). See AGENTS.md's "What an
+ * editor prints."
+ */
+type Emitted<$Definition extends Definition, $Bindings extends unknown[]> = [
+  $Definition,
+] extends [unknown]
+  ? Array<FabricatedBy<$Definition, $Bindings>>
+  : never;
+
 export interface Core<
   $Definition extends Definition = Definition,
   $Adaptations extends Adaptations = {},
@@ -86,8 +105,9 @@ export interface Core<
   [Kind]: "array";
   [Meta]: Meta<$Definition>;
   bindings?: unknown[];
+  /** {@link Emitted}, not {@link Fabricated}: see that type. */
   readonly [Produces]?: Produced<
-    Fabricated<$Definition, NonNullable<this["bindings"]>>
+    Emitted<$Definition, NonNullable<this["bindings"]>>
   >;
   readonly [Adaptation]?: $Adaptations;
 }

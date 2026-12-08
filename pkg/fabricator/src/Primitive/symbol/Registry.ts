@@ -1,4 +1,3 @@
-import type { Adaptations } from "../../Adapter/Types.ts";
 import {
   Adaptation,
   Kind,
@@ -6,11 +5,15 @@ import {
   Produces,
   type Produced,
 } from "../../Types.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type SymbolSchema } from "./Schema.ts";
 import type { Fabricated } from "./Types.ts";
 
-type ThisRegistry = Schema<{}, Adaptations> & {
-  keyed: (key: string) => Schema<{ key: string }>;
+/**
+ * `T.symbol`: a `symbol` schema that is still a builder, named for the reason
+ * `number/Registry.ts`'s `NumberRegistry` is.
+ */
+type SymbolRegistry = SymbolSchema<{}> & {
+  keyed: (key: string) => SymbolSchema<{ key: string }>;
 };
 
 /**
@@ -18,7 +21,7 @@ type ThisRegistry = Schema<{}, Adaptations> & {
  * `T.symbol` getter, so every read is a distinct Schema — see AGENTS.md's
  * "Registry entries are getters."
  */
-function registry(): ThisRegistry {
+function registry(): SymbolRegistry {
   return {
     /**
      * Keep `[Produces]` and `[Adaptation]` assigned here — see AGENTS.md's
@@ -30,7 +33,7 @@ function registry(): ThisRegistry {
       [Kind]: "symbol",
       [Meta]: {},
       [Produces]: undefined as unknown as Produced<Fabricated>,
-      [Adaptation]: undefined as unknown as Adaptations,
+      [Adaptation]: undefined as unknown as {},
     }),
 
     keyed: (key: string) => {

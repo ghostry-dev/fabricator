@@ -1,18 +1,33 @@
 import { assertNonemptyDiscreteBigint, toBigintBound } from "../../Bound.ts";
 import type { Produce } from "../../Random/Types.ts";
 import { Kind, Meta } from "../../Types.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type BigintSchema } from "./Schema.ts";
 import type { Fabricated, InputWhereby, Whereby } from "./Types.ts";
 
-export default {
+/**
+ * `T.bigint`: a builder, not a Schema, since a bigint has no natural range to
+ * draw. Named so a compute or derive source written as `T.bigint` prints as
+ * this name — see AGENTS.md's "What an editor prints."
+ */
+type BigintRegistry = {
   /**
    * The builder carries the primitive's `[Kind]` so it can be named directly as
    * a `compute` source — which derives its schema by kind — without first
    * satisfying a `whereby`.
    */
-  [Kind]: "bigint" as const,
+  [Kind]: "bigint";
 
-  whereby: (whereby: InputWhereby): Schema<{ whereby: Whereby }> => {
+  whereby: (whereby: InputWhereby) => BigintSchema<{ whereby: Whereby }>;
+
+  as: (
+    produce: Produce<Fabricated>,
+  ) => BigintSchema<{ produce: Produce<Fabricated> }>;
+};
+
+const registry: BigintRegistry = {
+  [Kind]: "bigint",
+
+  whereby: (whereby: InputWhereby): BigintSchema<{ whereby: Whereby }> => {
     return Schema({
       [Kind]: "bigint",
       [Meta]: { whereby: toWhereby("T.bigint.whereby", whereby) },
@@ -21,13 +36,16 @@ export default {
 
   as: (
     produce: Produce<Fabricated>,
-  ): Schema<{ produce: Produce<Fabricated> }> => {
+  ): BigintSchema<{ produce: Produce<Fabricated> }> => {
     return Schema({ [Kind]: "bigint", [Meta]: { produce } });
   },
 };
 
-type UniqueRegistry = {
-  /** See the default export's `[Kind]`. */
+export default registry;
+
+/** `T.unique.bigint`, named for the reason {@link BigintRegistry} is. */
+type UniqueBigintRegistry = {
+  /** See {@link BigintRegistry}'s `[Kind]`. */
   [Kind]: "bigint";
 
   /**
@@ -38,7 +56,7 @@ type UniqueRegistry = {
    */
   whereby: (
     whereby: InputWhereby,
-  ) => Schema<{ whereby: Whereby; unique: true }>;
+  ) => BigintSchema<{ whereby: Whereby; unique: true }>;
 };
 
 /**
@@ -46,12 +64,12 @@ type UniqueRegistry = {
  * namespace by `Primitive/unique`. No `as`: a producer replaces the draw, so it
  * would discard the one thing this builder adds.
  */
-export const unique: UniqueRegistry = {
+export const unique: UniqueBigintRegistry = {
   [Kind]: "bigint",
 
   whereby: (
     whereby: InputWhereby,
-  ): Schema<{ whereby: Whereby; unique: true }> =>
+  ): BigintSchema<{ whereby: Whereby; unique: true }> =>
     Schema({
       [Kind]: "bigint",
       [Meta]: {

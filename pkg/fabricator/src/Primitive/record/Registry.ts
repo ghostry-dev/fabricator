@@ -3,7 +3,7 @@ import type { Produce } from "../../Random/Types.ts";
 import { toSchema } from "../../Schema/Core.ts";
 import { Kind, Meta } from "../../Types.ts";
 import { toRedraws } from "../../Unique/Strategy.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type RecordSchema } from "./Schema.ts";
 import type {
   Fabricated,
   InputUniqueWhereby,
@@ -13,26 +13,28 @@ import type {
   Whereby,
 } from "./Types.ts";
 
-type ThisRegistry<$Key extends Key, $Value extends Value> = {
+type RecordRegistry<$Key extends Key, $Value extends Value> = {
   /**
    * A record of `value` keyed by `key`, attempted `whereby.size` times —
    * uniformly across `[size.minTried, size.max]` (with `minTried` defaulting to
    * 0). Colliding keys collapse, so the result holds _at most_ that many
    * entries; see `Types.ts`'s `Whereby`.
    */
-  whereby: (whereby: Whereby) => Schema<$Key, $Value>;
+  whereby: (whereby: Whereby) => RecordSchema<$Key, $Value>;
 
   /**
    * A record whose production is `produce`, in full, instead of drawn entry by
    * entry.
    */
-  as: (produce: Produce<Fabricated<$Key, $Value>>) => Schema<$Key, $Value>;
+  as: (
+    produce: Produce<Fabricated<$Key, $Value>>,
+  ) => RecordSchema<$Key, $Value>;
 };
 
 export default function <const $Key extends Key, const $Value extends Value>(
   key: $Key,
   value: $Value,
-): ThisRegistry<$Key, $Value> {
+): RecordRegistry<$Key, $Value> {
   /**
    * Normalized at the _value_ level only (strips methods/`fabricate` so what's
    * actually stored is inert) — the `Schema<...>` return types below are
@@ -44,13 +46,15 @@ export default function <const $Key extends Key, const $Value extends Value>(
   const normalizedValue = toSchema(value) as $Value;
 
   return {
-    whereby: (whereby: Whereby): Schema<$Key, $Value> =>
+    whereby: (whereby: Whereby): RecordSchema<$Key, $Value> =>
       Schema({
         [Kind]: "record",
         [Meta]: { whereby, key: normalizedKey, value: normalizedValue },
       }),
 
-    as: (produce: Produce<Fabricated<$Key, $Value>>): Schema<$Key, $Value> =>
+    as: (
+      produce: Produce<Fabricated<$Key, $Value>>,
+    ): RecordSchema<$Key, $Value> =>
       Schema({
         [Kind]: "record",
         [Meta]: { produce, key: normalizedKey, value: normalizedValue },
@@ -58,7 +62,7 @@ export default function <const $Key extends Key, const $Value extends Value>(
   };
 }
 
-type UniqueRegistry<$Key extends Key, $Value extends Value> = {
+type UniqueRecordRegistry<$Key extends Key, $Value extends Value> = {
   /**
    * A record of `value` keyed by `key`, with `size` drawn from a bare `N` or `{
    * min?, max, distribution? }` and every key distinct, so the record holds
@@ -67,7 +71,7 @@ type UniqueRegistry<$Key extends Key, $Value extends Value> = {
    * that set is rejected here, at construction. Any other key is redrawn while
    * it repeats one already in the record, up to `redraws` times in a row.
    */
-  whereby: (whereby: InputUniqueWhereby) => Schema<$Key, $Value>;
+  whereby: (whereby: InputUniqueWhereby) => RecordSchema<$Key, $Value>;
 };
 
 /**
@@ -78,13 +82,13 @@ type UniqueRegistry<$Key extends Key, $Value extends Value> = {
 export function unique<const $Key extends Key, const $Value extends Value>(
   key: $Key,
   value: $Value,
-): UniqueRegistry<$Key, $Value> {
+): UniqueRecordRegistry<$Key, $Value> {
   /** See the default export on why only the values are normalized. */
   const normalizedKey = toSchema(key) as $Key;
   const normalizedValue = toSchema(value) as $Value;
 
   return {
-    whereby: (whereby: InputUniqueWhereby): Schema<$Key, $Value> =>
+    whereby: (whereby: InputUniqueWhereby): RecordSchema<$Key, $Value> =>
       Schema({
         [Kind]: "record",
         [Meta]: {

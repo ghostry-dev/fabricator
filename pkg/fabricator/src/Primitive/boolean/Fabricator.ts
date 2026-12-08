@@ -7,22 +7,24 @@ import type {
 import type { Trace } from "../../Random/Types.ts";
 import { toStreamFromTrace } from "../../Random/index.ts";
 import { Kind, Meta, type Adaptation } from "../../Types.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type BooleanSchema } from "./Schema.ts";
 import type { Fabricated, Meta as ThisMeta } from "./Types.ts";
 
-export type Fabrication<_ extends Fabricator> = Fabricated;
+export type Fabrication<_ extends BooleanFabricator> = Fabricated;
 
-export type Fabricator<
+export type BooleanFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta },
 > = NaiveFabricator<Fabricated> & {
   [Kind]: "boolean";
   [Meta]: $Schema[typeof Meta];
   readonly trace: Trace;
   readonly [Adaptation]?: AdaptationsOf<$Schema>;
-  schema: Schema<$Schema[typeof Meta], AdaptationsOf<$Schema>>;
+  schema: BooleanSchema<$Schema[typeof Meta], AdaptationsOf<$Schema>>;
 };
 
-export function Fabricator(context: FabricatorContext<Schema>): Fabricator {
+export function Fabricator(
+  context: FabricatorContext<BooleanSchema>,
+): BooleanFabricator {
   const { schema, algorithm, trace } = context;
   const meta = schema[Meta];
   const rehydrated = Schema(schema);

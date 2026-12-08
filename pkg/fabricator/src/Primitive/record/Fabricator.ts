@@ -11,7 +11,7 @@ import type { Stream, Trace } from "../../Random/Types.ts";
 import { Children, Kind, Meta, type Adaptation } from "../../Types.ts";
 import { assertCapacity, toDistinct } from "../../Unique/Distinct.ts";
 import { withinCollection } from "../../Unique/Strategy.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type RecordSchema } from "./Schema.ts";
 import type {
   Fabricated,
   Key,
@@ -21,12 +21,14 @@ import type {
   Whereby,
 } from "./Types.ts";
 
-export type Fabrication<$Fabricator extends Fabricator> =
-  $Fabricator extends Fabricator<infer $Schema extends { [Meta]: ThisMeta }>
+export type Fabrication<$Fabricator extends RecordFabricator> =
+  $Fabricator extends RecordFabricator<
+    infer $Schema extends { [Meta]: ThisMeta }
+  >
     ? Fabricated<$Schema[typeof Meta]["key"], $Schema[typeof Meta]["value"]>
     : never;
 
-export type Fabricator<
+export type RecordFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta },
 > = NaiveFabricator<
   Fabricated<$Schema[typeof Meta]["key"], $Schema[typeof Meta]["value"]>
@@ -36,7 +38,7 @@ export type Fabricator<
   readonly trace: Trace;
   [Children]: { key: NaiveFabricator<any>; value: NaiveFabricator<any> };
   readonly [Adaptation]?: AdaptationsOf<$Schema>;
-  schema: Schema<
+  schema: RecordSchema<
     $Schema[typeof Meta]["key"],
     $Schema[typeof Meta]["value"],
     AdaptationsOf<$Schema>
@@ -44,10 +46,10 @@ export type Fabricator<
 };
 
 export function Fabricator<$Key extends Key, $Value extends Value>(
-  context: FabricatorContext<Schema<$Key, $Value>>,
+  context: FabricatorContext<RecordSchema<$Key, $Value>>,
   key: BaseFabricator<any>,
   value: BaseFabricator<any>,
-): Fabricator<Schema<$Key, $Value>> {
+): RecordFabricator<RecordSchema<$Key, $Value>> {
   const { schema, algorithm, trace } = context;
   const meta = schema[Meta];
   const rehydrated = Schema(schema);

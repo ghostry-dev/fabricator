@@ -15,12 +15,12 @@ import { Claim, Kind, MAX_TIME, Meta, type Adaptation } from "../../Types.ts";
 import { toDateStrategy } from "../../Unique/Distinct.ts";
 import { toLifetimeScope } from "../../Unique/Strategy.ts";
 import { toEpochBounds, toEpochRange } from "./Defaults.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type DateSchema } from "./Schema.ts";
 import type { Fabricated, Meta as ThisMeta, Whereby } from "./Types.ts";
 
-export type Fabrication<_ extends Fabricator> = Fabricated;
+export type Fabrication<_ extends DateFabricator> = Fabricated;
 
-export type Fabricator<
+export type DateFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta },
 > = NaiveFabricator<Fabricated> & {
   [Kind]: "date";
@@ -29,10 +29,12 @@ export type Fabricator<
   readonly [Adaptation]?: AdaptationsOf<$Schema>;
   /** Present on a `T.unique.date` only — see `Types.ts`'s `Claim`. */
   readonly [Claim]?: (value: unknown) => void;
-  schema: Schema<$Schema[typeof Meta], AdaptationsOf<$Schema>>;
+  schema: DateSchema<$Schema[typeof Meta], AdaptationsOf<$Schema>>;
 };
 
-export function Fabricator(context: FabricatorContext<Schema>): Fabricator {
+export function Fabricator(
+  context: FabricatorContext<DateSchema>,
+): DateFabricator {
   const { schema, algorithm, trace, exhaustion } = context;
   const { clock } = trace;
   const meta = schema[Meta];

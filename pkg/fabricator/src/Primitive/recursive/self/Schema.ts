@@ -41,22 +41,30 @@ export interface Schema<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Fabricated, $Target>,
-  ): Schema<$Adaptations>;
+  ): SelfSchema<$Adaptations>;
 
   adapt: <
     const $Adapter extends Adapter,
     $Returnable extends ReturnType<$Adapter["convert"]>,
   >(
     adapter: $Adapter,
-    produce: (adapting: Adapting<Schema<$Adaptations>>) => $Returnable,
-  ) => Schema<
+    produce: (adapting: Adapting<SelfSchema<$Adaptations>>) => $Returnable,
+  ) => SelfSchema<
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
 
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for a `recursive.self` schema. Every type position outside this alias names
+ * it rather than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type SelfSchema<$Adaptations extends Adaptations = {}> =
+  Schema<$Adaptations>;
+
 export function Schema<$Adaptations extends Adaptations = {}>(
   schema: Core<$Adaptations>,
-): Schema<$Adaptations> {
+): SelfSchema<$Adaptations> {
   return {
     ...schema,
     [Kind]: "recursive.self",

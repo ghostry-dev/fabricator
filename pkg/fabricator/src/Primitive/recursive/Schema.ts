@@ -33,7 +33,7 @@ export interface Schema<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Fabricated<$Body>, $Target>,
-  ): Schema<$Body, $Adaptations>;
+  ): RecursiveSchema<$Body, $Adaptations>;
 
   /**
    * Override what this schema maps to in one or more external schema libraries
@@ -44,16 +44,28 @@ export interface Schema<
     $Returnable extends ReturnType<$Adapter["convert"]>,
   >(
     adapter: $Adapter,
-    produce: (adapting: Adapting<Schema<$Body, $Adaptations>>) => $Returnable,
-  ) => Schema<
+    produce: (
+      adapting: Adapting<RecursiveSchema<$Body, $Adaptations>>,
+    ) => $Returnable,
+  ) => RecursiveSchema<
     $Body,
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
 
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for a `recursive` schema. Every type position outside this alias names it
+ * rather than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type RecursiveSchema<
+  $Body = unknown,
+  $Adaptations extends Adaptations = {},
+> = Schema<$Body, $Adaptations>;
+
 export function Schema<$Body, $Adaptations extends Adaptations = {}>(
   schema: Core<$Body, $Adaptations>,
-): Schema<$Body, $Adaptations> {
+): RecursiveSchema<$Body, $Adaptations> {
   return {
     ...schema,
     [Kind]: "recursive",

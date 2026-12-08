@@ -32,32 +32,32 @@ export { default as unique } from "./unique/index.ts";
 export { Primitive };
 
 export type Fabricator =
-  | Primitive.always.Fabricator<any>
-  | Primitive.array.Fabricator<any>
-  | Primitive.bigint.Fabricator
-  | Primitive.boolean.Fabricator
-  | Primitive.choice.Fabricator<any>
-  | Primitive.date.Fabricator
-  | Primitive.derive.Fabricator<any>
-  | Primitive.enum.Fabricator<any>
-  | Primitive.null.Fabricator
-  | Primitive.nullable.Fabricator<any>
-  | Primitive.nullish.Fabricator<any>
-  | Primitive.number.Fabricator
-  | Primitive.object.Fabricator<any>
-  | Primitive.object.compute.Fabricator<any, any>
-  | Primitive.object.omittable.Fabricator<any>
-  | Primitive.object.optional.Fabricator<any>
-  | Primitive.object.partial.Fabricator<any>
-  | Primitive.opaque.Fabricator<any>
-  | Primitive.record.Fabricator<any>
-  | Primitive.recursive.Fabricator<any>
-  | Primitive.recursive.self.Fabricator<any>
-  | Primitive.string.Fabricator
-  | Primitive.symbol.Fabricator
-  | Primitive.tuple.Fabricator<any>
-  | Primitive.undefined.Fabricator
-  | Primitive.undefinable.Fabricator<any>;
+  | Primitive.always.AlwaysFabricator<any>
+  | Primitive.array.ArrayFabricator<any>
+  | Primitive.bigint.BigintFabricator
+  | Primitive.boolean.BooleanFabricator
+  | Primitive.choice.ChoiceFabricator<any>
+  | Primitive.date.DateFabricator
+  | Primitive.derive.DeriveFabricator<any>
+  | Primitive.enum.EnumFabricator<any>
+  | Primitive.null.NullFabricator
+  | Primitive.nullable.NullableFabricator<any>
+  | Primitive.nullish.NullishFabricator<any>
+  | Primitive.number.NumberFabricator
+  | Primitive.object.ObjectFabricator<any>
+  | Primitive.object.compute.ComputeFabricator<any, any>
+  | Primitive.object.omittable.OmittableFabricator<any>
+  | Primitive.object.optional.OptionalFabricator<any>
+  | Primitive.object.partial.PartialFabricator<any>
+  | Primitive.opaque.OpaqueFabricator<any>
+  | Primitive.record.RecordFabricator<any>
+  | Primitive.recursive.RecursiveFabricator<any>
+  | Primitive.recursive.self.SelfFabricator<any>
+  | Primitive.string.StringFabricator
+  | Primitive.symbol.SymbolFabricator
+  | Primitive.tuple.TupleFabricator<any>
+  | Primitive.undefined.UndefinedFabricator
+  | Primitive.undefinable.UndefinableFabricator<any>;
 
 export type Schema =
   | Primitive.always.Schema<any>

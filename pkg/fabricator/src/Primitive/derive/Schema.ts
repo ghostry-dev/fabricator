@@ -5,34 +5,12 @@ import type {
   Adapting,
   WithAdaptations,
 } from "../../Adapter/Types.ts";
-import type { ProduceContext } from "../../Random/Types.ts";
 import {
   schemaSatisfies as satisfies,
   type SatisfiesThis,
 } from "../../Schema/Satisfies.ts";
 import { Kind } from "../../Types.ts";
-import type * as tuple from "../tuple/Types.ts";
 import type { Core, From, Resolved, Source } from "./Types.ts";
-
-/**
- * What `T.derive({ to, from })` returns: not yet a Schema — `.as(resolve)` is
- * what produces one, matching `compute(source).as(resolve)`. There is no
- * re-`.as()` on the Schema; the resolver fully determines production.
- */
-export type Deriver<$From extends From, $To extends Source> = {
-  /**
-   * Supply the function that turns `from`'s fabricated values into the result
-   * `to` names. `values` is the positional tuple of those values; `context` is
-   * this node's own `{ random, clock }`, so any extra draw still replays under
-   * a salt.
-   */
-  as: (
-    resolve: (
-      values: tuple.Fabricated<$From>,
-      context: ProduceContext,
-    ) => NoInfer<Resolved<$To>>,
-  ) => Schema<$From, $To>;
-};
 
 /**
  * Buildable `derive` recipe: a value computed from other schemas' fabricated
@@ -53,7 +31,7 @@ export interface Schema<
    */
   satisfies<$Target>(
     this: this & SatisfiesThis<Resolved<$To>, $Target>,
-  ): Schema<$From, $To, $Adaptations>;
+  ): DeriveSchema<$From, $To, $Adaptations>;
 
   /**
    * Override what this schema maps to in one or more external schema libraries
@@ -68,20 +46,33 @@ export interface Schema<
   >(
     adapter: $Adapter,
     produce: (
-      adapting: Adapting<Schema<$From, $To, $Adaptations>>,
+      adapting: Adapting<DeriveSchema<$From, $To, $Adaptations>>,
     ) => $Returnable,
-  ) => Schema<
+  ) => DeriveSchema<
     $From,
     $To,
     WithAdaptations<$Adaptations, AdaptationEntry<$Adapter, $Returnable>>
   >;
 }
 
+/**
+ * {@link Schema} under this kind's own name, which is the name an editor prints
+ * for a `derive` schema. Every type position outside this alias names it rather
+ * than the interface — see AGENTS.md's "What an editor prints."
+ */
+export type DeriveSchema<
+  $From extends From = From,
+  $To extends Source = Source,
+  $Adaptations extends Adaptations = {},
+> = Schema<$From, $To, $Adaptations>;
+
 export function Schema<
   $From extends From,
   $To extends Source,
   $Adaptations extends Adaptations = {},
->(schema: Core<$From, $To, $Adaptations>): Schema<$From, $To, $Adaptations> {
+>(
+  schema: Core<$From, $To, $Adaptations>,
+): DeriveSchema<$From, $To, $Adaptations> {
   return {
     ...schema,
     [Kind]: "derive",

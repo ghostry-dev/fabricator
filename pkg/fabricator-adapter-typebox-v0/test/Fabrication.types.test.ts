@@ -27,5 +27,5 @@ export type AdaptationDoesNotChangeFabricationAssertions = [
   Expect<Equals<Fabrication<typeof adaptedString>, string>>,
   Expect<Extends<Primitive.object.Fabrication<typeof adaptedObject>, { a: 1 }>>,
   Expect<Extends<{ a: 1 }, Primitive.object.Fabrication<typeof adaptedObject>>>,
-  Expect<Extends<typeof adaptedObject, Primitive.object.Fabricator>>,
+  Expect<Extends<typeof adaptedObject, Primitive.object.ObjectFabricator>>,
 ];

@@ -1,4 +1,3 @@
-import type { Adaptations } from "../../Adapter/Types.ts";
 import {
   Adaptation,
   Kind,
@@ -6,7 +5,7 @@ import {
   Produces,
   type Produced,
 } from "../../Types.ts";
-import { Schema } from "./Schema.ts";
+import { Schema, type BooleanSchema } from "./Schema.ts";
 import type { Fabricated } from "./Types.ts";
 
 /**
@@ -14,7 +13,7 @@ import type { Fabricated } from "./Types.ts";
  * `T.boolean` getter, so every read is a distinct Schema — see AGENTS.md's
  * "Registry entries are getters."
  */
-function registry(): Schema<{}, Adaptations> {
+function registry(): BooleanSchema<{}> {
   return {
     /**
      * Keep `[Produces]` and `[Adaptation]` assigned here — see AGENTS.md's
@@ -26,7 +25,7 @@ function registry(): Schema<{}, Adaptations> {
       [Kind]: "boolean",
       [Meta]: {},
       [Produces]: undefined as unknown as Produced<Fabricated>,
-      [Adaptation]: undefined as unknown as Adaptations,
+      [Adaptation]: undefined as unknown as {},
     }),
   };
 }

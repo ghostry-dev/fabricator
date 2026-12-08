@@ -5,18 +5,18 @@ import type {
 } from "../../../Fabricator/Types.ts";
 import type { Trace } from "../../../Random/Types.ts";
 import { Kind, Meta } from "../../../Types.ts";
-import type { Schema } from "./Schema.ts";
+import type { SelfSchema } from "./Schema.ts";
 import type { Fabricated, Meta as ThisMeta } from "./Types.ts";
 
-export type Fabrication<$Fabricator extends Fabricator> =
-  $Fabricator extends Fabricator<infer $Bindings> ? $Bindings[0] : never;
+export type Fabrication<$Fabricator extends SelfFabricator> =
+  $Fabricator extends SelfFabricator<infer $Bindings> ? $Bindings[0] : never;
 
 /**
  * Deliberately not parameterized by a Schema the way every other kind's
  * Fabricator type is — `self` carries no config to read a shape from (`[Meta]`
  * is always `{}`), only whatever `$Bindings` its position resolves against.
  */
-export type Fabricator<$Bindings extends unknown[] = []> = NaiveFabricator<
+export type SelfFabricator<$Bindings extends unknown[] = []> = NaiveFabricator<
   Fabricated<$Bindings>
 > & { [Kind]: "recursive.self"; [Meta]: ThisMeta; readonly trace: Trace };
 
@@ -32,9 +32,9 @@ export type Fabricator<$Bindings extends unknown[] = []> = NaiveFabricator<
  * `DetachedSelfError`.
  */
 export function Fabricator<$Bindings extends unknown[]>(
-  context: FabricatorContext<Schema>,
+  context: FabricatorContext<SelfSchema>,
   resolve?: (() => Fabricated<$Bindings>) | undefined,
-): Fabricator<$Bindings> {
+): SelfFabricator<$Bindings> {
   const { schema, trace } = context;
   return {
     [Kind]: "recursive.self",

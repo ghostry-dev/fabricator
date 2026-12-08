@@ -13,8 +13,8 @@ import {
   type Produces,
 } from "../../Types.ts";
 import { type Pretty } from "../../Utility/Types.ts";
-import type { Schema as ComputeSchema } from "./compute/Schema.ts";
-import type { Schema as PartialSchema } from "./partial/Schema.ts";
+import type { ComputeSchema } from "./compute/Schema.ts";
+import type { PartialSchema } from "./partial/Schema.ts";
 import type { Stages } from "./Stages.ts";
 
 export type Definition<$Schema = AnySchema> = { [_ in string]: $Schema };
@@ -275,6 +275,41 @@ export type Fabricated<
 >;
 
 /**
+ * {@link Fabricated} with its fields in declaration order — required ones
+ * first, then {@link OmittableKeys} — for the `[Produces]` brand alone, which
+ * is what an editor prints for a fabricated object.
+ *
+ * Both maps iterate `keyof $Definition` with an `as` filter. `Fabricated` maps
+ * over a key union instead (`Exclude<keyof $Definition, …>`), which takes the
+ * union's order: when each string literal was first created anywhere in the
+ * program. `Fabricated` cannot take this form: everywhere else it sits
+ * (`Meta`'s `produce`, `.as`, a compute field's input), the `as` map stops a
+ * `$Definition` of `any` relating to a generic one, and `Registry.ts`'s `make`
+ * and `subset` return `Schema<any>` for exactly that. `-readonly` drops the
+ * modifier the `const` type parameter puts on every definition key, which the
+ * homomorphic map would otherwise copy onto the value. See AGENTS.md's "What an
+ * editor prints."
+ */
+type Emitted<
+  $Definition extends Definition,
+  $Bindings extends unknown[],
+> = Pretty<
+  {
+    -readonly [
+      $K in keyof $Definition as $K extends OmittableKeys<$Definition>
+        ? never
+        : $K
+    ]-?: FabricatedBy<$Definition[$K], $Bindings>;
+  } & {
+    -readonly [
+      $K in keyof $Definition as $K extends OmittableKeys<$Definition>
+        ? $K
+        : never
+    ]?: FabricatedBy<$Definition[$K], $Bindings>;
+  }
+>;
+
+/**
  * The shape `.override()` accepts: every field optional, so a present key skips
  * generation for that field. A nested `object`-kind field recurses into its own
  * `Override` (deep-merge); a {@link PresenceKind} field additionally accepts
@@ -340,20 +375,17 @@ export type DefinitionOf<$Source extends Subsettable> =
   $Source[typeof Meta]["definition"];
 
 /**
- * The definition `T.partial` produces: each of `$Key` wrapped in
- * `object.partial`, unless it is already a {@link PresenceKind}, which
- * `partialize` (`Registry.ts`) leaves as it is.
+ * What `T.partial` makes of one named entry: `object.partial` around it, unless
+ * it is already a {@link PresenceKind}, which `partialize` (`Registry.ts`)
+ * leaves as it is. Per entry rather than over the whole definition, so
+ * `partial/Registry.ts` can write the map inline and an editor prints the
+ * fields rather than this name — see AGENTS.md's "What an editor prints."
  */
-export type Partialized<
-  $Definition extends Definition,
-  $Key extends PropertyKey,
-> = {
-  [$K in keyof $Definition]: $K extends $Key
-    ? $Definition[$K] extends { [Kind]: PresenceKind }
-      ? $Definition[$K]
-      : PartialSchema<$Definition[$K]>
-    : $Definition[$K];
-};
+export type Partialized<$Entry extends AnySchema> = $Entry extends {
+  [Kind]: PresenceKind;
+}
+  ? $Entry
+  : PartialSchema<$Entry>;
 
 export interface Core<
   $Definition extends Definition = Definition,
@@ -362,8 +394,9 @@ export interface Core<
   [Kind]: "object";
   [Meta]: Meta<$Definition>;
   bindings?: unknown[];
+  /** {@link Emitted}, not {@link Fabricated}: see that type. */
   readonly [Produces]?: Produced<
-    Fabricated<$Definition, NonNullable<this["bindings"]>>
+    Emitted<$Definition, NonNullable<this["bindings"]>>
   >;
   readonly [Adaptation]?: $Adaptations;
 }

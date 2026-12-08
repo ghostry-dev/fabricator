@@ -19,12 +19,12 @@ import { isPollutionKey } from "../../Utility/Core.ts";
 import { type PlainObject } from "../../Utility/Types.ts";
 import {
   isObjectComputeFabricator,
-  type Fabricator as ComputeFabricator,
+  type ComputeFabricator,
 } from "./compute/Fabricator.ts";
 import { isObjectOmittableFabricator } from "./omittable/Fabricator.ts";
 import { isObjectOptionalFabricator } from "./optional/Fabricator.ts";
 import { isObjectPartialFabricator } from "./partial/Fabricator.ts";
-import type { Schema } from "./Schema.ts";
+import type { ObjectSchema } from "./Schema.ts";
 import { stageOf } from "./Stages.ts";
 import type {
   Definition,
@@ -33,12 +33,12 @@ import type {
   Meta as ThisMeta,
 } from "./Types.ts";
 
-export type Fabrication<$Fabricator extends Fabricator> =
-  $Fabricator extends Fabricator<infer $Schema>
+export type Fabrication<$Fabricator extends ObjectFabricator> =
+  $Fabricator extends ObjectFabricator<infer $Schema>
     ? Fabricated<$Schema[typeof Meta]["definition"]>
     : never;
 
-export type Fabricator<
+export type ObjectFabricator<
   $Schema extends { [Meta]: ThisMeta } = { [Meta]: ThisMeta<any> },
 > = {
   [Kind]: "object";
@@ -46,7 +46,10 @@ export type Fabricator<
   readonly trace: Trace;
   [Children]: Fields;
   readonly [Adaptation]?: AdaptationsOf<$Schema>;
-  schema: Schema<$Schema[typeof Meta]["definition"], AdaptationsOf<$Schema>>;
+  schema: ObjectSchema<
+    $Schema[typeof Meta]["definition"],
+    AdaptationsOf<$Schema>
+  >;
   /**
    * `overrides`, if given, skips generation for exactly the fields it names —
    * using this Fabricator's already-derived randomness for everything else,
@@ -64,7 +67,7 @@ export type Fabricator<
 
 export function isObjectFabricator(
   candidate: BaseFabricator<unknown>,
-): candidate is Fabricator {
+): candidate is ObjectFabricator {
   return candidate[Kind] === "object";
 }
 
@@ -108,10 +111,10 @@ export type Fields = Record<string, BaseFabricator<unknown>>;
  * switch presence alone.
  */
 export function Fabricator<$Definition extends Definition>(
-  context: FabricatorContext<Schema<$Definition>>,
+  context: FabricatorContext<ObjectSchema<$Definition>>,
   fields: Fields,
   stages: ReadonlyArray<Fields>,
-): Fabricator<Schema<$Definition>> {
+): ObjectFabricator<ObjectSchema<$Definition>> {
   const { schema, algorithm, trace } = context;
   const meta = schema[Meta];
 
