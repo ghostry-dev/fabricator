@@ -8,10 +8,10 @@ import { Children, Claim, Kind, Omitted, Present } from "../Types.ts";
  *
  * The field handed in is not always the leaf: `T.omittable(T.unique...)` is how
  * an optional unique field is spelled. So this walks down through the
- * single-child presence wrappers via `[Children]`, stopping where `value` is
- * that wrapper's own outcome (`null`, `undefined`, `Omitted`) rather than its
- * child's, and calls the leaf's `[Claim]`. Any other node ends the walk: a
- * nested `object` records its own fields through its own
+ * single-child presence wrappers and `widen` via `[Children]`, stopping where
+ * `value` is that wrapper's own outcome (`null`, `undefined`, `Omitted`) rather
+ * than its child's, and calls the leaf's `[Claim]`. Any other node ends the
+ * walk: a nested `object` records its own fields through its own
  * `fabricate(overrides)`, and nothing else holds a unique leaf whose draw an
  * override could stand in for.
  */
@@ -50,6 +50,11 @@ function stopsAt(kind: string, value: unknown): boolean {
      */
     case "object.partial":
       return value === Omitted || value === Present;
+    /**
+     * The value is always the source's: a widen has no outcome of its own.
+     */
+    case "widen":
+      return false;
     default:
       return true;
   }

@@ -33,6 +33,8 @@ const computedSchema = T.compute(T.string)
   .from([T.always("hello"), T.string.as(() => "world")])
   .as((parts) => parts.join(":"));
 const computed = new Fabricator(computedSchema);
+const widenedSchema = T.widen(T.enum.uniform(["a", "b"])).to(T.string);
+const widened = new Fabricator(widenedSchema);
 /**
  * All four key shapes a `record` can take. The split its `Fabricated` makes is
  * _open keyspace vs. finite one_, not string vs. symbol — so the mixed `string
@@ -145,6 +147,7 @@ export type Assertions = [
   Expect<Extends<Fabrication<typeof array>, "x"[]>>,
   Expect<Equals<Fabrication<typeof tuple>, ["x", number]>>,
   Expect<Equals<Fabrication<typeof computed>, string>>,
+  Expect<Equals<Fabrication<typeof widened>, string>>,
   /**
    * `resolve`'s first argument is the positional tuple of `from` values, not a
    * flattened union — the same arity-preserving shape `tuple.Fabricated`
@@ -307,6 +310,7 @@ export type LocalFabricationAssertions = [
   Expect<Extends<Primitive.array.Fabrication<typeof array>, "x"[]>>,
   Expect<Equals<Primitive.tuple.Fabrication<typeof tuple>, ["x", number]>>,
   Expect<Equals<Primitive.compute.Fabrication<typeof computed>, string>>,
+  Expect<Equals<Primitive.widen.Fabrication<typeof widened>, string>>,
   Expect<Extends<Primitive.object.Fabrication<typeof object>, { a: 1 }>>,
   Expect<Extends<{ a: 1 }, Primitive.object.Fabrication<typeof object>>>,
 ];

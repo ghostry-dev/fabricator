@@ -28,6 +28,7 @@ export { default as tuple } from "./tuple/index.ts";
 export { default as undefinable } from "./undefinable/index.ts";
 export { default as undefined } from "./undefined/index.ts";
 export { default as unique } from "./unique/index.ts";
+export { default as widen } from "./widen/index.ts";
 
 export { Primitive };
 
@@ -57,7 +58,8 @@ export type Fabricator =
   | Primitive.symbol.SymbolFabricator
   | Primitive.tuple.TupleFabricator<any>
   | Primitive.undefined.UndefinedFabricator
-  | Primitive.undefinable.UndefinableFabricator<any>;
+  | Primitive.undefinable.UndefinableFabricator<any>
+  | Primitive.widen.WidenFabricator<any>;
 
 export type Schema =
   | Primitive.always.Schema<any>
@@ -85,6 +87,7 @@ export type Schema =
   | Primitive.symbol.Schema
   | Primitive.tuple.Schema<any>
   | Primitive.undefined.Schema
-  | Primitive.undefinable.Schema<any>;
+  | Primitive.undefinable.Schema<any>
+  | Primitive.widen.Schema<any, any>;
 
 export type Kind = Schema[typeof Kind];

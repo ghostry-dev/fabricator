@@ -83,11 +83,12 @@ export function isSchema(candidate: unknown): candidate is AnySchema {
 /**
  * The `[Kind]` a schema's fabricated value should be checked against with
  * {@link violatesKind}. For most kinds that is its own `[Kind]`, but
- * `object.derive` and `compute` only declare their value's shape, through
- * `source` and `to`. Those resolve to that schema's kind, recursively, so a
- * `to` that is itself a `compute` still reaches a checkable kind. Without this,
- * an override of a compute-valued field would be checked against `"compute"`,
- * which accepts anything.
+ * `object.derive`, `compute`, and `widen` only declare their value's shape,
+ * through `source` and `to`. Those resolve to that schema's kind, recursively,
+ * so a `to` that is itself a `compute` still reaches a checkable kind. Without
+ * this, an override of a compute-valued field would be checked against
+ * `"compute"`, which accepts anything. A widen resolves to `to`, not
+ * `definition`: an override may be any value of the declared, wider type.
  */
 export function toValueKind(schema: {
   [Kind]: SchemaKind;
@@ -97,6 +98,7 @@ export function toValueKind(schema: {
     case "object.derive":
       return toValueKind(schema[Meta].source);
     case "compute":
+    case "widen":
       return toValueKind(schema[Meta].to);
     default:
       return schema[Kind];
@@ -216,6 +218,13 @@ export function violatesKind(kind: SchemaKind, value: unknown): boolean {
      * value.
      */
     case "compute":
+      return false;
+    /**
+     * Never checked directly, for `compute`'s reason: `object/Registry.ts`'s
+     * `.override()` resolves a widen to its `to` kind with `toValueKind`
+     * first.
+     */
+    case "widen":
       return false;
     /**
      * Never checked directly — `object/Registry.ts`'s `.override()` unwraps to

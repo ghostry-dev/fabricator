@@ -180,6 +180,20 @@ const adaptedComputedOverAdaptedTo = computedFromAdaptedTo.adapt(typebox, () =>
 const inComputedFromAdaptedTo = toTypeBox(computedFromAdaptedTo);
 const inAdaptedComputedOverAdaptedTo = toTypeBox(adaptedComputedOverAdaptedTo);
 
+/** A widen is adapted, and defers to an adapted `to`, the way a compute is. */
+const widened = T.widen(T.always("hello")).to(T.string);
+const adaptedWidened = widened.adapt(typebox, () =>
+  Type.Integer({ minimum: 1 }),
+);
+const widenedToAdaptedTo = T.widen(T.always("hello")).to(adaptedTo);
+const adaptedWidenedOverAdaptedTo = widenedToAdaptedTo.adapt(typebox, () =>
+  Type.Boolean(),
+);
+const inWidened = toTypeBox(widened);
+const inAdaptedWidened = toTypeBox(adaptedWidened);
+const inWidenedToAdaptedTo = toTypeBox(widenedToAdaptedTo);
+const inAdaptedWidenedOverAdaptedTo = toTypeBox(adaptedWidenedOverAdaptedTo);
+
 /**
  * The producer's parameter as a caller actually receives it — read back off a
  * real `.adapt(...)`, so it tracks whatever that method declares rather than
@@ -252,6 +266,10 @@ export type Assertions = [
   Expect<Equals<typeof inAdaptedComputed, TInteger>>,
   Expect<Equals<typeof inComputedFromAdaptedTo, TInteger>>,
   Expect<Equals<typeof inAdaptedComputedOverAdaptedTo, TBoolean>>,
+  Expect<Equals<typeof inWidened, TString>>,
+  Expect<Equals<typeof inAdaptedWidened, TInteger>>,
+  Expect<Equals<typeof inWidenedToAdaptedTo, TInteger>>,
+  Expect<Equals<typeof inAdaptedWidenedOverAdaptedTo, TBoolean>>,
 ];
 
 test("an adaptation replaces its kind's own mapping", () => {
@@ -318,6 +336,15 @@ test("an adapted compute maps via its adaptation, not its to schema", () => {
   expect(inAdaptedComputed.type).toBe("integer");
   expect(toTypeBox(new Fabricator(adaptedComputed)).type).toBe("integer");
   expect(new Fabricator(adaptedComputed).fabricate()).toBe("hello");
+});
+
+test("a widen maps via its adaptation, else via to, honoring an adapted to", () => {
+  expect(inWidened.type).toBe("string");
+  expect(inAdaptedWidened.type).toBe("integer");
+  expect(toTypeBox(new Fabricator(adaptedWidened)).type).toBe("integer");
+  expect(inWidenedToAdaptedTo.type).toBe("integer");
+  expect(inAdaptedWidenedOverAdaptedTo.type).toBe("boolean");
+  expect(new Fabricator(adaptedWidenedOverAdaptedTo).fabricate()).toBe("hello");
 });
 
 test("a compute defers to an adapted to, unless the compute itself is adapted", () => {

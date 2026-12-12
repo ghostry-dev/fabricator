@@ -256,6 +256,9 @@ export type ToTypeBox<$Schema> =
   $Schema extends Primitive.compute.Core<any, infer $To>
     ? ToTypeBox<Primitive.compute.Denoted<$To>> :
 
+  $Schema extends Primitive.widen.Core<any, infer $To>
+    ? ToTypeBox<Primitive.widen.Denoted<$To>> :
+
   $Schema extends Primitive.object.derive.Core<any, infer $Source>
     ? ToTypeBox<Primitive.object.derive.Denoted<$Source>> :
 
@@ -500,6 +503,15 @@ function convert(
      */
     case "compute": {
       const s = schema as Primitive.compute.Schema;
+      return recurse(s[Meta].to, context);
+    }
+
+    /**
+     * A widen states its declared type, `to`, never the narrower `definition`
+     * it draws from: stating `to` is what widening is for.
+     */
+    case "widen": {
+      const s = schema as Primitive.widen.Schema;
       return recurse(s[Meta].to, context);
     }
 

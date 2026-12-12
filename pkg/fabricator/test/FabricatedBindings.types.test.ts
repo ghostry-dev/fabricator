@@ -58,6 +58,7 @@ type Body = Primitive.object.Core<{
   rec: Primitive.record.Core<Primitive.string.Core, SelfCore>;
   cho: Primitive.choice.Core<readonly [readonly [1, SelfCore]]>;
   der: Primitive.compute.Core<readonly [Primitive.number.Core], SelfCore>;
+  wid: Primitive.widen.Core<Primitive.number.Core, SelfCore>;
   nul: Primitive.nullable.Core<SelfCore>;
   nsh: Primitive.nullish.Core<SelfCore>;
   und: Primitive.undefinable.Core<SelfCore>;
@@ -76,6 +77,7 @@ export type ThreadingAssertions = [
   Expect<Equals<R["rec"], Record<string, R>>>,
   Expect<Equals<R["cho"], R>>,
   Expect<Equals<R["der"], R>>,
+  Expect<Equals<R["wid"], R>>,
   Expect<Equals<R["nul"], R | null>>,
 
   /**
@@ -136,6 +138,14 @@ export type UnchangedAssertions = [
           readonly [Primitive.number.Core],
           Primitive.string.Core
         >
+      >,
+      string
+    >
+  >,
+  Expect<
+    Equals<
+      Fabricated<
+        Primitive.widen.Core<Primitive.number.Core, Primitive.string.Core>
       >,
       string
     >

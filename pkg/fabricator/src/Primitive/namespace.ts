@@ -37,3 +37,4 @@ export * as symbol from "./symbol/index.ts";
 export * as tuple from "./tuple/index.ts";
 export * as undefinable from "./undefinable/index.ts";
 export * as undefined from "./undefined/index.ts";
+export * as widen from "./widen/index.ts";

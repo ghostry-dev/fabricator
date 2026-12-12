@@ -73,6 +73,7 @@ const opaque = T.opaque((): Map<string, number> | undefined => undefined);
 const computed = T.compute(undefinable)
   .from([T.boolean])
   .as(([present]) => (present ? "x" : undefined));
+const widened = T.widen(text).to(undefinable);
 const derived = T.object({ flag: T.boolean }).derive(({ derive }) => ({
   label: derive(undefinable)
     .from(["flag"])
@@ -85,6 +86,7 @@ export type OwnUndefinedAssertions = [
   Expect<Equals<Fabricated<typeof chosen>, string | undefined>>,
   Expect<Equals<Fabricated<typeof opaque>, Map<string, number> | undefined>>,
   Expect<Equals<Fabricated<typeof computed>, string | undefined>>,
+  Expect<Equals<Fabricated<typeof widened>, string | undefined>>,
   Expect<Equals<Fabricated<typeof derived>["label"], string | undefined>>,
 ];
 

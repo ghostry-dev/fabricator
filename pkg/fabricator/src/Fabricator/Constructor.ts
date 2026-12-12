@@ -306,6 +306,19 @@ export function Constructor(
         );
         return Primitive.compute.Fabricator({ ...common, schema: s }, from);
       }
+      case "widen": {
+        /**
+         * `definition` is built at this node's own path, with no segment of its
+         * own, so a widened schema draws exactly what it would unwidened in the
+         * same position. Sharing the path cannot collide: a widen never mints a
+         * stream, so the only stream at this path is the source's.
+         * `object.partial`'s wrapped entry is built the same way. `to` is not
+         * dispatched, the same standing as `compute`'s.
+         */
+        const s = schema as Primitive.widen.Schema;
+        const source = make(s[Meta].definition, path, context);
+        return Primitive.widen.Fabricator({ ...common, schema: s }, source);
+      }
       /**
        * Only an `object`'s stage entries are derived fields, and those are
        * built by `buildField`. Anywhere else (an array element, a tuple slot, a

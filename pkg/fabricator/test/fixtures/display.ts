@@ -58,8 +58,12 @@ export const Leaves = T.object({
   key: T.symbol,
   opaque: T.opaque(() => new Map<string, number>()),
   when: T.date.future,
+  widened: T.widen(T.enum.uniform(["a", "b"])).to(T.string),
 });
 export type LeavesValue = Fabricated<typeof Leaves>;
+
+export const Widened = T.widen(T.number.integer).to(T.number);
+export type WidenedValue = Fabricated<typeof Widened>;
 
 /** Fields in an order no string literal elsewhere in the program shares. */
 export const Ordered = T.object({

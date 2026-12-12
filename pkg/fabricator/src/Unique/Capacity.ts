@@ -87,6 +87,9 @@ function walk(node: any, draws: bigint, clock: number, limits: bigint[]): void {
     case "compute":
       meta.from.forEach((item: unknown) => visit(item));
       return;
+    case "widen":
+      visit(meta.definition);
+      return;
     case "choice":
       for (const [weight, option] of meta.items) {
         if (isDrawable(weight)) visit(option);

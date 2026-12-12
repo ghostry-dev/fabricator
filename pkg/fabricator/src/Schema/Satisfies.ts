@@ -27,7 +27,7 @@ import type { Fabricated } from "./Types.ts";
  * kind's `Schema`, not a type that remembers `$Target`, so a later `.extend`
  * that changes a field's type is not re-checked. Put `.satisfies` last to check
  * the final shape. Carrying `$Target` on every `Schema` interface would add a
- * type parameter to all 25 kinds, and `.as`'s contravariant parameter check is
+ * type parameter to every kind, and `.as`'s contravariant parameter check is
  * where a variance shift on those interfaces surfaces — `Types.ts`'s
  * `Fabricated` note records that same check breaking from a constraint on
  * `$Schema`. The return is `Schema`, not polymorphic `this`, because

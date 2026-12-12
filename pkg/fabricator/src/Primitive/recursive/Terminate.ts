@@ -192,6 +192,19 @@ function terminateAt(schema: any, path: ReadonlyArray<string>): AnySchema {
       });
     }
 
+    /**
+     * `definition` is terminated in place, at this node's own path as
+     * `Constructor.ts` builds it: a bare `self` there is required, as a tuple
+     * slot's is. `to` is left alone, for `compute`'s reason.
+     */
+    case "widen": {
+      const s = schema as Primitive.widen.Schema;
+      return withMeta(s, {
+        ...s[Meta],
+        definition: terminateAt(s[Meta].definition, path),
+      });
+    }
+
     case "object.derive": {
       const s = schema as Primitive.object.derive.Schema<any, any>;
       if (containsSelf(s[Meta].source)) {
@@ -292,6 +305,11 @@ function containsSelf(schema: any): boolean {
     case "compute": {
       const s = schema as Primitive.compute.Schema;
       return s[Meta].from.some((item) => containsSelf(item));
+    }
+
+    case "widen": {
+      const s = schema as Primitive.widen.Schema;
+      return containsSelf(s[Meta].definition);
     }
 
     case "object.derive": {

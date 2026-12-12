@@ -166,6 +166,17 @@ const builtComputed = toTypeBox(
       .as(([n]) => n),
   ),
 );
+/**
+ * A widen states `to`, never the narrower schema it draws from; the built
+ * Fabricator matches through `widen.Core` for `compute`'s reason above.
+ */
+const widenedEnum = T.widen(T.enum.uniform(["a", "b"])).to(T.string);
+const withWiden = toTypeBox(widenedEnum);
+const builtWidened = toTypeBox(
+  new Fabricator(
+    T.widen(T.number.integer.whereby({ min: 0, max: 9 })).to(T.number),
+  ),
+);
 
 /**
  * `always` is no longer capped at `string | number | boolean` (that cap was
@@ -290,6 +301,8 @@ export type Assertions = [
    */
   Expect<Equals<typeof withCompute, TString>>,
   Expect<Equals<typeof builtComputed, TInteger>>,
+  Expect<Equals<typeof withWiden, TString>>,
+  Expect<Equals<typeof builtWidened, TNumber>>,
   /**
    * An opaque value is whatever its producer returns, so there is nothing to
    * constrain — `TUnknown` is the honest mapping rather than a lossy guess.
@@ -509,6 +522,17 @@ test("a tuple field maps to a TypeBox tuple of its slots' own schemas", () => {
 test("a compute maps to the TypeBox shape of to", () => {
   expect(withCompute.type).toBe("string");
   expect(builtComputed.type).toBe("integer");
+});
+
+test("a widen maps to the TypeBox shape of to, and every fabricated value passes it", () => {
+  expect(withWiden.type).toBe("string");
+  expect(builtWidened.type).toBe("number");
+  expect(builtWidened).not.toHaveProperty("minimum");
+
+  const built = new Fabricator(widenedEnum);
+  for (let i = 0; i < 20; i++) {
+    expect(Value.Check(withWiden, built.fabricate())).toBe(true);
+  }
 });
 
 test("a recursive field maps to a $ref-based TypeBox schema", () => {

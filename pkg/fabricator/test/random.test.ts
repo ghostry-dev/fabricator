@@ -399,6 +399,7 @@ test("every kind carries a defined .trace, including nodes that never draw", () 
         .as(([n]) => n),
     ).trace,
   ).toBeDefined();
+  expect(new Fabricator(T.widen(T.always(1)).to(T.number)).trace).toBeDefined();
 });
 
 /**

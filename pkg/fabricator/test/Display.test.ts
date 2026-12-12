@@ -116,8 +116,10 @@ describe("fabricated values print as plain types", () => {
     key: symbol;
     opaque: Map<string, number>;
     when: Date;
+    widened: string;
 }`,
     ],
+    ["WidenedValue", `type WidenedValue = number`],
     [
       "TreeValue",
       `type TreeValue = {
@@ -269,8 +271,10 @@ describe("schemas print under their kind's name", () => {
     readonly key: SymbolRegistry;
     readonly opaque: OpaqueSchema<...>;
     readonly when: FutureDateRegistry;
+    readonly widened: WidenSchema<...>;
 }>`,
     ],
+    ["Widened", `const Widened: WidenSchema<IntegerRegistry, NumberRegistry>`],
     /**
      * `.derive` and `.extend` name `$Adaptations` in what they return, so its
      * `{}` prints at that level.

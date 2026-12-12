@@ -203,6 +203,9 @@ export type AsFabricator<$Schema> =
   $Schema extends Primitive.compute.Core
     ? Primitive.compute.ComputeFabricator<$Schema> :
 
+  $Schema extends Primitive.widen.Core
+    ? Primitive.widen.WidenFabricator<$Schema> :
+
   $Schema extends Primitive.always.Core
     ? Primitive.always.AlwaysFabricator<$Schema> :
 

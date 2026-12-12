@@ -342,6 +342,15 @@ function axisFor(node: Resolvable, planning: Planning): Axis {
       return productAxis(planning.strategy, axes, (slots) => ({ slots }));
     }
 
+    /**
+     * Transparent: the source's own axis, so a widened enum or boolean is still
+     * covered. `axisFor`, not `plan`: `plan` permutes each axis once per node
+     * it visits, so going through it here would permute the source's axis twice
+     * and give a different schedule than the unwidened source.
+     */
+    case "widen":
+      return axisFor(node[Children], planning);
+
     case "object": {
       const definition: Record<string, any> = node[Meta].definition;
       const fields: Record<string, Resolvable> = node[Children];
@@ -514,6 +523,9 @@ export function resolve(node: Resolvable, pin: Pin): unknown {
         from: from.map((slot, i) => resolve(slot, p.slots[i])),
       });
     }
+
+    case "widen":
+      return resolve(node[Children], pin);
 
     case "object": {
       const p = pin as { fields: Record<string, Pin> };
