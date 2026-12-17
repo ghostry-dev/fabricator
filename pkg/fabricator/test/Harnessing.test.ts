@@ -234,6 +234,30 @@ test("fabricate's cache is per run, so a module-level schema stays order-indepen
   expect(aThenB[0]).not.toEqual(aThenB[1]);
 });
 
+test("a module-level create function is per run too, and reaches the test's scope", async () => {
+  const instance = initialize({ salt: "testing-persister", clock: CLOCK });
+  const wired = integration(instance);
+  const { T, persister } = instance;
+  const create = persister(
+    T.object({ id: T.number.integer.sequence, n: T.number }),
+    async (value) => value,
+  );
+
+  const draw = (identity: typeof idA) =>
+    run(wired, identity, async () => [await create(), await create()]);
+
+  const aThenB = [await draw(idA), await draw(idB)];
+  const bThenA = [await draw(idB), await draw(idA)];
+
+  expect(aThenB[0]).toEqual(bThenA[1]!);
+  expect(aThenB[1]).toEqual(bThenA[0]!);
+  expect(aThenB[0]).not.toEqual(aThenB[1]!);
+  expect(aThenB.map((rows) => rows.map(({ id }) => id))).toEqual([
+    [1, 2],
+    [1, 2],
+  ]);
+});
+
 test("the salt composes onto initialize({ salt }) rather than replacing it", () => {
   const instance = initialize({ salt: "testing-salt-shape", clock: CLOCK });
   const wired = integration(instance);

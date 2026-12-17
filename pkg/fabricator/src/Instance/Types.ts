@@ -2,6 +2,7 @@ import type { Capacity } from "../Unique/Capacity.ts";
 import type { Enumerable, Limits } from "../Enumeration/Types.ts";
 import type { Constructor } from "../Fabricator/Constructor.ts";
 import type { Fabricate } from "../Fabricator/Fabricate.ts";
+import type { Persister } from "../Fabricator/Persister.ts";
 import type {
   Algorithm,
   Layered,
@@ -297,6 +298,19 @@ export interface Instance<$Registry extends PlainObject> extends Pick<
    * schema, and a new build, on every call. See `Fabricator/Fabricate.ts`.
    */
   fabricate: Fabricate;
+
+  /**
+   * Pair a schema with your own function that saves its values, and get back a
+   * create function: each call fabricates one value, passes it to `persist`,
+   * and resolves to what `persist` returned. An object schema's create function
+   * takes overrides first. Anything `persist` declares after the value, such as
+   * a transaction, is a parameter of the create function too.
+   *
+   * It draws from the same cached Fabricator as {@link fabricate}, so sequences
+   * and `T.unique` values continue across both, and it follows the scope in
+   * effect at each call. See `Fabricator/Persister.ts`.
+   */
+  persister: Persister;
 
   /**
    * Every combination of every enumerable node in `schema` — every enum member,

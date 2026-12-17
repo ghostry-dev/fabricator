@@ -326,3 +326,31 @@ describe("schemas print under their kind's name", () => {
     expect(hover(name)).toBe(expected);
   });
 });
+
+/**
+ * `persister` writes its result's signature out, so a create function prints
+ * what it takes and resolves to rather than an alias over the whole schema.
+ */
+describe("a create function's hover shows its parameters and result", () => {
+  test.each([
+    [
+      "createSaved",
+      `const createSaved: (overrides?: {
+    readonly name?: string;
+    readonly nick?: number | typeof Omitted;
+} | undefined) => Promise<string>`,
+    ],
+    [
+      "createSavedIn",
+      `const createSavedIn: (overrides: {
+    readonly name?: string;
+    readonly nick?: number | typeof Omitted;
+} | undefined, tx: Transaction) => Promise<{
+    key: string;
+}>`,
+    ],
+    ["createMany", `const createMany: () => Promise<number>`],
+  ] as const)("%s", ({ row: [name, expected] }) => {
+    expect(hover(name)).toBe(expected);
+  });
+});

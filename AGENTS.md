@@ -355,6 +355,18 @@ A leaf's private stream is keyed by two independent things, resolved at two diff
 
 **Identity, not structure, is the schema key — do not re-propose structural keying.** A schema written inline at the call site (`fabricate(User.override({...}))`, an inline `.whereby(...)`, a bare registry entry such as `fabricate(T.number)` — see "Registry entries are getters") is a new object each call and builds each call, the same cost `new Fabricator(...).fabricate()` has; one held in a variable is reused. Structural equality does not remove that: schemas carry functions (`.as` producers, derived-field and `T.compute` resolvers, `T.opaque`, custom distributions), and `always`/`enum` hold arbitrary values (Maps, class instances, symbols), none with a sound equality. Ignoring functions lets two different schemas share one stream — wrong data, silently; comparing them by identity brings the inline miss back; and serializing on every call costs a walk of the schema, which a memo cannot avoid when the object is new each time.
 
+## `persister` — a create function over the caller's own hook
+
+`instance.persister(schema, persist)` (`Fabricator/Persister.ts`) returns a create function: each call draws one value, hands it to `persist`, and resolves to what `persist` returned. That is the whole of persistence here. No adapter, connection, cleanup, or batch API belongs in this package; a hook is any function, and an array schema is the batch.
+
+**It draws through `fabricate`'s cache**, the one `FabricatorFor` that `instantiate` builds and hands to both. So `fabricate(User)` and any number of `User`'s create functions continue one Fabricator, the scope is resolved per call (a module-level create function is per-test under the harness), and `persister(...)` itself builds nothing and takes no ordinal. It checks `isSchema` eagerly, throwing `FabricateArgumentError` with `operation: "persister"`.
+
+**It takes per-call overrides, though `fabricate` does not.** An inline `fabricate(User.override({...}))` builds on every call, so its sequences and `T.unique` leaves restart, and every row would get `id: 1`. Overriding the cached Fabricator keeps them counting.
+
+**Only an `object` schema's create function takes overrides, decided by kind and never by looking at the argument.** `compute` and `object.derive` Fabricators take a `fabricate` parameter of their own, which a hook's first argument must not reach. `CreateParameters` states the same split in the type, and makes the overrides a required `{}`/`undefined` when the hook has a required parameter, since a required parameter cannot follow an optional one.
+
+**The draw is synchronous, before the hook runs.** Concurrent creates therefore draw in call order however their saves interleave, and the draw sees the ambient frame on either carrier. Nothing may be awaited ahead of it. The create function is `async`, so a rejected override and a failed save both reject the promise, and the hook's own error arrives unwrapped.
+
 ## `fork` — deriving a layered instance
 
 `instance.fork(overlay?)` (`src/Instance/`) derives a new `Instance` over the one `fork` was called on: named fields override, omitted fields inherit. A full peer of `initialize()`, including its own `fork`.

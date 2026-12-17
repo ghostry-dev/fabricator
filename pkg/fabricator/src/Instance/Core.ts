@@ -2,7 +2,12 @@ import { enumerables } from "../Enumeration/Enumerate.ts";
 import { toCapacity, type Capacity } from "../Unique/Capacity.ts";
 import { FabricatorError } from "../Error/index.ts";
 import { Constructor } from "../Fabricator/Constructor.ts";
-import { Fabricate, type FabricatorCache } from "../Fabricator/Fabricate.ts";
+import {
+  Fabricate,
+  toFabricatorFor,
+  type FabricatorCache,
+} from "../Fabricator/Fabricate.ts";
+import { Persister } from "../Fabricator/Persister.ts";
 import {
   defaultAlgorithm,
   deriveClock,
@@ -225,13 +230,15 @@ export function instantiate<$Registry extends PlainObject>(
   const fabricatorCache: FabricatorCache =
     parent?.fabricatorCache ?? new WeakMap();
 
-  const fabricate = Fabricate(
+  const fabricatorFor = toFabricatorFor(
     Fabricator,
     source,
     stack,
     ancestry,
     fabricatorCache,
   );
+  const fabricate = Fabricate(fabricatorFor);
+  const persister = Persister(fabricatorFor);
 
   /**
    * The one derivation `fork` and `wrap` share: lay `over` on _this instance's_
@@ -372,6 +379,7 @@ export function instantiate<$Registry extends PlainObject>(
     },
     Fabricator,
     fabricate,
+    persister,
     combinatorial,
     coverage,
     capacity,

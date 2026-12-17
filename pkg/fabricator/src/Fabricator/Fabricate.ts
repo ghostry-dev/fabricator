@@ -49,8 +49,17 @@ export type FabricatorCache = WeakMap<
 >;
 
 /**
- * Bind `fabricate` to one instance — the same `(source, stack, ancestry)` its
- * `construct` closes over — and to its lineage's shared `fabricatorCache`.
+ * The one built Fabricator a schema has in the scope in effect, built on first
+ * use.
+ */
+export type FabricatorFor = (schema: AnySchema) => NaiveFabricator<unknown>;
+
+/**
+ * Bind the cached lookup to one instance — the same `(source, stack, ancestry)`
+ * its `construct` closes over — and to its lineage's shared `fabricatorCache`.
+ * `fabricate` and `persister` (`Persister.ts`) are both calls to it, so a value
+ * drawn through one and a value drawn through the other continue the same
+ * streams.
  *
  * **Keyed by source before schema.** The source is the one `resolveScope` would
  * take an ordinal from (`toEffectiveSource`): the innermost visible `wrap`
@@ -71,13 +80,13 @@ export type FabricatorCache = WeakMap<
  * The source is resolved and the build made in one synchronous call, so
  * `construct` resolves the same frame this function keyed by.
  */
-export function Fabricate(
+export function toFabricatorFor(
   construct: Constructor,
   source: RandomSource,
   stack: Stack,
   ancestry: Ancestry,
   fabricatorCache: FabricatorCache,
-): Fabricate {
+): FabricatorFor {
   function cacheFor(
     base: RandomSource,
   ): WeakMap<AnySchema, NaiveFabricator<unknown>> {
@@ -89,10 +98,7 @@ export function Fabricate(
     return created;
   }
 
-  function fabricatorFor(schema: AnySchema): NaiveFabricator<unknown> {
-    if (!isSchema(schema))
-      throw new FabricatorError.FabricateArgumentError(schema);
-
+  return (schema) => {
     const cache = cacheFor(toEffectiveSource(source, stack, ancestry));
     const existing = cache.get(schema);
     if (existing) return existing;
@@ -100,10 +106,17 @@ export function Fabricate(
     const built: NaiveFabricator<unknown> = new construct(schema);
     cache.set(schema, built);
     return built;
-  }
+  };
+}
 
+/** Bind `fabricate` to one instance's {@link FabricatorFor}. */
+export function Fabricate(fabricatorFor: FabricatorFor): Fabricate {
   return <const $Schema extends AnySchema & { readonly fabricate?: never }>(
     schema: $Schema,
-  ): Fabricated<$Schema> =>
-    fabricatorFor(schema).fabricate() as Fabricated<$Schema>;
+  ): Fabricated<$Schema> => {
+    if (!isSchema(schema))
+      throw new FabricatorError.FabricateArgumentError("fabricate", schema);
+
+    return fabricatorFor(schema).fabricate() as Fabricated<$Schema>;
+  };
 }

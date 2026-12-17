@@ -807,37 +807,47 @@ export namespace FabricatorError {
   }
 
   /**
-   * `fabricate(...)` handed anything but a Schema: a built Fabricator, a bare
-   * builder that still needs configuring (`T.array(x)`, `T.recursive(f)`), or a
-   * value that is no schema at all. Its type already rejects each; this is the
-   * runtime guard for an untyped caller.
+   * `fabricate(...)` or `persister(...)` handed anything but a Schema: a built
+   * Fabricator, a bare builder that still needs configuring (`T.array(x)`,
+   * `T.recursive(f)`), or a value that is no schema at all. Their types already
+   * reject each; this is the runtime guard for an untyped caller.
    */
   export class FabricateArgumentError extends FabricatorError {
     constructor(
       /**
-       * What `fabricate(...)` was handed.
+       * The function that was called.
+       */
+      public readonly operation: "fabricate" | "persister",
+      /**
+       * What it was handed as its schema.
        */
       public readonly argument: unknown,
     ) {
       super();
       this.name = "@ghostry/fabricator:FabricateArgumentError";
-      this.message = describe(argument);
+      this.message = describe(operation, argument);
 
-      function describe(given: unknown): string {
+      function describe(
+        called: "fabricate" | "persister",
+        given: unknown,
+      ): string {
         if (
           typeof given === "object"
           && given !== null
           && "fabricate" in given
         ) {
-          return (
-            "fabricate(...) takes a Schema, not a built Fabricator. Call "
-            + "`.fabricate()` on the Fabricator you have, or pass its "
-            + "`.schema` to fabricate(...)."
-          );
+          const remedy = {
+            fabricate:
+              "Call `.fabricate()` on the Fabricator you have, or pass its "
+              + "`.schema` to fabricate(...).",
+            persister: "Pass its `.schema` to persister(...).",
+          }[called];
+
+          return `${called}(...) takes a Schema, not a built Fabricator. ${remedy}`;
         }
 
         return (
-          `fabricate(...) takes a Schema, but was handed a ${typeof given}. `
+          `${called}(...) takes a Schema, but was handed a ${typeof given}. `
           + "A builder that still needs configuring, such as `T.array(x)`, "
           + "becomes a Schema once you call `.whereby(...)` on it."
         );

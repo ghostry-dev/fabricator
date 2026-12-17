@@ -243,6 +243,10 @@ export type {
 } from "./Instance/Types.ts";
 
 /**
+ * `persister`'s type, so a helper that takes one can name its parameter.
+ */
+export type { Persister } from "./Fabricator/Persister.ts";
+/**
  * `capacity`'s type, and what `combinatorial`/`coverage` return, so a caller
  * holding either can name it.
  */

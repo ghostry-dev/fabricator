@@ -8,7 +8,7 @@
 
 import { initialize, type Fabricated } from "@ghostry/fabricator";
 
-const { T, Fabricator } = initialize();
+const { T, Fabricator, persister } = initialize();
 
 export const Name = T.string.whereby({ length: 10 });
 export const Age = T.number.integer.whereby({ min: 0, max: 120 });
@@ -93,3 +93,14 @@ export const Tree = T.recursive((self) =>
   T.object({ value: T.number, children: T.array(self).whereby({ length: 2 }) }),
 ).whereby({ depth: { max: 3 } });
 export type TreeValue = Fabricated<typeof Tree>;
+
+type Transaction = { insert: (row: unknown) => Promise<{ key: string }> };
+const Saved = T.object({ name: Name, nick: T.omittable(T.number) });
+export const createSaved = persister(Saved, async (saved) => saved.name);
+export const createSavedIn = persister(Saved, (saved, tx: Transaction) =>
+  tx.insert(saved),
+);
+export const createMany = persister(
+  T.array(Saved).whereby({ length: 2 }),
+  async (rows) => rows.length,
+);
