@@ -156,10 +156,13 @@ export type Extension<
  * included, which reads the version `.rebase()` replaces — can take `$Value`
  * for it. The type does not say which version each one reads, so one reading a
  * later version, whose type a `.derive()` changed, constrains it too.
+ *
+ * `$Key` has no `extends PropertyKey`: TypeScript 5.4 can't see that the key
+ * {@link Rebase} passes satisfies it, and rejects the published declarations.
  */
 type ReadersAccept<
   $Definition extends Definition,
-  $Key extends PropertyKey,
+  $Key,
   $Value,
 > = false extends {
   [$R in keyof $Definition]: $Key extends keyof ReaderInput<$Definition[$R]>
