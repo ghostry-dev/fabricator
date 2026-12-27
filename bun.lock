@@ -18,34 +18,34 @@
     },
     "pkg/fabricator": {
       "name": "@ghostry/fabricator",
-      "version": "0.0.16",
+      "version": "0.0.17",
       "devDependencies": {
         "@ghostry/harness": "^0.0.8",
       },
     },
     "pkg/fabricator-adapter-typebox-v0": {
       "name": "@ghostry/fabricator-adapter-typebox-v0",
-      "version": "0.0.5",
+      "version": "0.0.6",
       "devDependencies": {
         "@ghostry/fabricator": "workspace:*",
         "@ghostry/harness": "^0.0.8",
         "@sinclair/typebox": "^0.34.52",
       },
       "peerDependencies": {
-        "@ghostry/fabricator": ">=0.0.15 <0.1.0",
+        "@ghostry/fabricator": ">=0.0.17 <0.1.0",
         "@sinclair/typebox": "^0.34.52",
       },
     },
     "pkg/fabricator-census": {
       "name": "@ghostry/fabricator-census",
-      "version": "0.0.4",
+      "version": "0.0.5",
       "devDependencies": {
         "@electric-sql/pglite": "^0.5.12",
         "@ghostry/fabricator": "workspace:*",
         "@ghostry/harness": "^0.0.8",
       },
       "peerDependencies": {
-        "@ghostry/fabricator": ">=0.0.15 <0.1.0",
+        "@ghostry/fabricator": ">=0.0.17 <0.1.0",
       },
     },
     "pkg/fabricator-extension-faker-v10": {
